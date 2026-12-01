@@ -172,15 +172,15 @@ const CARD_DECKS=[
  ['fog4','dust4','ice4'],['rain4','mirage4','tracks4'],['storm4','sand4','snow4']
 ];
 const CARD_RULES={
- fog4:['浓雾','plains','fog',1,'选这个感染平原旁边的一块空平原播种。','noSearch','本轮不能搜查平原。'],
- dust4:['沙尘暴','desert','jump',1,'从公开感染的沙漠跳过一格，在两步远的空格播种。','expensive','搜查沙漠每格要花 2 AP。'],
- ice4:['冰封','snow','immune',0,'雪地上的公开感染不能被清除。','noSearch','本轮不能搜查雪地。'],
- rain4:['雨季','plains','ports',2,'从感染的平原出发，在空港口播种。','pair','每个没有公开感染的平原每轮可用一次：花 1 AP 搜查它和一个邻格。'],
- mirage4:['海市蜃楼','desert','desertWind',1,'从这个感染沙漠出发，在任意空沙漠播种。','free','每个没有公开感染的沙漠：可免费搜查本格一次。'],
- tracks4:['雪地足迹','snow','tracks',2,'从感染的雪地出发，在任意空格播种。','freePair','每个没有公开感染的雪地：可免费搜查它和一个本岛邻格。'],
- storm4:['暴雨','plains','harborRain',0,'这格若是港口，本轮不能经它跨岛播种。','portSearch','本轮不能搜查平原港口。'],
- sand4:['流沙','desert','noManual',0,'主动播种时，不能从公开感染的沙漠向外播。','noSearch','本轮不能搜查沙漠。'],
- snow4:['暴风雪','snow','noBasic',0,'基础传播时不能选这格当起点。','expensive','搜查这格要花 2 AP。']
+ fog4:['浓雾','plains','fog',1,'选这块感染平原所在岛的一格空地播种。','noSearch','本轮不能搜查这块平原。'],
+ dust4:['沙尘暴','desert','jump',1,'从这块感染沙漠出发，在一到两步远的空格播种。','expensive','普通搜查这块沙漠要花 2 AP。'],
+ ice4:['冰封','snow','frozenGround',1,'从这块感染雪地向任意空雪地播种，可以跨岛。','noSearch','本轮不能搜查这块雪地。'],
+ rain4:['雨季','plains','ports',2,'从这块感染平原向空港口播种。','coast','每有一块未公开感染的平原，三人各可免费在本岛清除一格感染，或搜查一个港口及其邻格中的一格。'],
+ mirage4:['海市蜃楼','desert','desertWind',2,'选本岛的空格，或另一座岛的空沙漠播种。','choice','每有一块未公开感染的沙漠，三人各可免费搜索或清除自己岛上的一格。'],
+ tracks4:['雪地足迹','snow','tracks',2,'从这块感染雪地向任意空雪地或空沙漠播种。','follow','每有一块未公开感染的雪地，三人各可清除本岛一格感染。本岛没有可清除的感染时，可改为免费搜查一格。'],
+ storm4:['暴雨','plains','harborRain',0,'这格若是港口，普通传播不能经它跨岛。','portSearch','只在暴雨当天：这格若是港口，不能搜查它。'],
+ sand4:['流沙','desert','noManual',0,'主动播种时，不能从这块公开感染的沙漠出发。','noSearch','只在流沙当天：不能搜查这块沙漠。'],
+ snow4:['暴风雪','snow','noBasic',0,'基础传播时，不能选这块感染雪地当起点。','expensive','普通搜查这块雪地要花 2 AP。']
 };
 for(const [key,[name,terrain,kind,quota,sText,rKind,rText]] of Object.entries(CARD_RULES)){
  const color=CARD_DECKS.findIndex(deck=>deck.includes(key));
@@ -341,30 +341,34 @@ function spreadNeighbors(id){
  return neighbors(id).filter(n=>!protectedTerrainTarget(n)&&!(linkedExit(id)?.includes(n)&&(blockedHarbor(id)||blockedHarbor(n))));
 }
 function canSourceSpread(id){return !activeWeatherLock('source',id)&&!activeWeatherLock('sow',id)&&!(v4Kind('spread')==='noAny'&&eventSide(id,'spread'))}
-function eventSeedQuota(){return weatherEffect('spread')?.quota||0}
+function eventSeedQuota(){return sowingEffect()?.quota||0}
+function sowingEvent(){return EVENTS[state.yellowKey]||activeEvent()}
+function sowingEffect(){return state.yellowKey?cardEffect(state.yellowKey,'spread'):weatherEffect('spread')}
 function prepareEventSeeds(){
  state.eventCharges={};state.eventFrontier={};
- const effect=weatherEffect('spread');
+ const effect=sowingEffect();
  if(!effect||!effect.quota)return;
- const sources=state.eventOwnership.spread;
+ const sources=state.yellowKey?state.infected.filter(id=>terrainOf(id)===sowingEvent().terrain):state.eventOwnership.spread;
  for(const id of sources){state.eventCharges[id]=effect.quota;state.eventFrontier[id]=[id]}
 }
 function eventFrontierChoices(id){
- const effect=weatherEffect('spread'),path=state.eventFrontier?.[id]||[id];
+ const effect=sowingEffect();
  if(!effect)return [];
- if(activeEvent()?.spread){
-  const adj=neighbors(id);
-  if(effect.kind==='fog')return adj.filter(n=>!occupied(n)&&terrainOf(n)==='plains');
-  if(['ports','desertWind','tracks'].includes(effect.kind)){
-   return Array.from({length:24},(_,n)=>n).filter(n=>!occupied(n)&&(effect.kind==='ports'?state.maps[Math.floor(n/8)].ports.includes(n%8):effect.kind==='desertWind'?terrainOf(n)==='desert':true));
+ const map=Math.floor(id/CELLS_PER_MAP),adjacent=neighbors(id);
+ if(sowingEvent()?.spread){
+  const islandCells=state.maps[map].coords.map((_,i)=>mapId(map,i));
+  if(effect.kind==='fog')return islandCells.filter(n=>!occupied(n));
+  if(effect.kind==='jump')return [...new Set([...adjacent,...adjacent.flatMap(neighbors)])].filter(n=>!occupied(n));
+  const empty=Array.from({length:3*CELLS_PER_MAP},(_,i)=>i).filter(n=>!occupied(n));
+  switch(effect.kind){
+   case 'frozenGround':return empty.filter(n=>terrainOf(n)==='snow');
+   case 'ports':return empty.filter(n=>state.maps[Math.floor(n/CELLS_PER_MAP)].ports.includes(n%CELLS_PER_MAP));
+   case 'desertWind':return empty.filter(n=>Math.floor(n/CELLS_PER_MAP)===map||terrainOf(n)==='desert');
+   case 'tracks':return empty.filter(n=>terrainOf(n)!=='plains');
+   default:return [];
   }
-  let targets=adj;
-  if(effect.kind==='jump')targets=[...new Set(adj.flatMap(neighbors))].filter(n=>n!==id&&!adj.includes(n));
-  if(effect.kind==='island')targets=state.maps[Math.floor(id/8)].coords.map((_,i)=>mapId(Math.floor(id/8),i));
-  if(effect.kind==='world')targets=Array.from({length:24},(_,i)=>i);
-  return targets.filter(n=>!occupied(n)&&(['adjacent','jump','world'].includes(effect.kind)||terrainOf(n)===activeEvent().terrain));
  }
- const origin=effect.kind==='fan'?id:path[path.length-1];
+ const path=state.eventFrontier?.[id]||[id],origin=effect.kind==='fan'?id:path[path.length-1];
  return spreadNeighbors(origin).filter(n=>!occupied(n)&&!path.includes(n));
 }
 function eligibleEventSources(){
@@ -415,8 +419,8 @@ function runCalendarEvent(){
  if(ev.spread){
   if(se.kind==='harborRain')for(const id of state.eventOwnership.spread)if(state.maps[Math.floor(id/8)].ports.includes(id%8))addWeatherLock('harbor',id,1);
   if(se.kind==='immune')for(const id of state.eventOwnership.spread)addWeatherLock('clear',id,1);
-  if(re.kind==='portSearch')for(const id of state.eventOwnership.resistance)if(state.maps[Math.floor(id/8)].ports.includes(id%8))addWeatherLock('search',id,1);
-  if(re.kind==='noSearch')for(const id of state.eventOwnership.resistance)addWeatherLock('search',id,1);
+  if(day===state.round&&re.kind==='portSearch')for(const id of state.eventOwnership.resistance)if(state.maps[Math.floor(id/8)].ports.includes(id%8))addWeatherLock('search',id,1);
+  if((ev.color!==2||day===state.round)&&re.kind==='noSearch')for(const id of state.eventOwnership.resistance)addWeatherLock('search',id,1);
   return;
  }
  function apply(effect,side){
@@ -439,7 +443,7 @@ function runCalendarEvent(){
  apply(se,'spread');apply(re,'resistance');
  log(TERRAIN[ev.terrain].name+'天气：Spread '+se.name+'；Resistance '+re.name+'。');
 }
-function searchFree(id){return cardAction(id,"free")}
+function searchFree(id){return false}
 function searchCost(id){return searchFree(id)?0:(v4Kind('resistance')==='expensive'&&eventSide(id,'resistance')?2:1)}
 function searchAllowed(id){return !activeWeatherLock('search',id)}
 function clearAllowed(id){return !activeWeatherLock('clear',id)}
@@ -456,7 +460,7 @@ function eventCard(){
   '<div class="event-duo"><div class="event-side '+(sv?'pos':'neg')+'"><strong>Spread '+(sv?'＋':'－')+' · '+se.name+'</strong><small>'+describeEventEffect(se)+'</small></div>'+
   '<div class="event-side '+(rv?'pos':'neg')+'"><strong>Resistance '+(rv?'＋':'－')+' · '+re.name+'</strong><small>'+describeEventEffect(re)+'</small></div></div>'+
   '<small>'+note+'。按本轮天气开始时的状态判定。</small>' +
-  (state.yellowKey&&state.yellowKey!==eventId()?'<small>仍生效 · '+EVENTS[state.yellowKey].name+'：'+EVENTS[state.yellowKey].resistance.description+'</small>':'')+'</div></div>';
+  (state.yellowKey&&state.yellowKey!==eventId()?'<small>仍生效 · '+EVENTS[state.yellowKey].name+'：'+cardEffect(state.yellowKey,'spread').description+' '+EVENTS[state.yellowKey].resistance.description+'</small>':'')+'</div></div>';
 }
 function calendarCard(picking=null){
  const c=state.calendar;
@@ -479,7 +483,7 @@ function calendarCard(picking=null){
    '<small>Spread '+(roll.spread==='positive'?'＋':'－')+' '+s.name+' · '+describeEventEffect(s)+'</small>'+
    '<small>Resistance '+(roll.resistance==='positive'?'＋':'－')+' '+res.name+' · '+describeEventEffect(res)+'</small>'+'</div>';
  }).join('');
- return '<div class="calendar-block"><strong>☷ 本局日历 · '+c.name+'</strong><small>天气从所选日期持续到下一张生效。黄牌的 Resistance 效果持续到终局，每轮按公开感染状态重新判断。</small><div class="calendar-track">'+days+'</div><div class="calendar-details">'+details+'</div></div>';
+ return '<div class="calendar-block"><strong>☷ 本局日历 · '+c.name+'</strong><small>绿牌到黄牌生效时结束。黄牌和蓝牌持续到终局；暴雨和流沙的禁搜只在各自生效当天。每轮逐格结算。</small><div class="calendar-track">'+days+'</div><div class="calendar-details">'+details+'</div></div>';
 }
 
 const mapNames=['北湾三角洲','东岬群岛','长风海角','翡翠滩','月影湾','赤岩海岸','银沙群岛','霜叶半岛','紫藤岬','琥珀群礁','苍蓝港','珊瑚滩','暮光湾','青岚群岛','金雀海角'];
@@ -741,43 +745,48 @@ function chooseCell(id){
 }
 function availableAP(m=state.activeMap){return (state.ap[m]||0)+(state.sharedPool||0)}
 function spend(n){const personal=Math.min(state.ap[state.activeMap]||0,n);state.ap[state.activeMap]-=personal;state.sharedPool=Math.max(0,(state.sharedPool||0)-(n-personal))}
-function eventOptions(id){
- if(id===null||Math.floor(id/8)!==state.activeMap)return [];
- const kind=['freeClear','freePair','discount','pair'].find(k=>cardAction(id,k));
- if(!kind)return [];
- const searching=kind==='pair'||kind==='freePair';
- if(searching&&!searchAllowed(id))return [];
- const targets=localNeighbors(id).filter(n=>searching?searchAllowed(n):state.infected.includes(n));
- if(kind==='pair'&&state.maps[state.activeMap].ports.includes(id%8))targets.push(-1);
- const free=['freeClear','freePair'].includes(kind);
- return targets.map(n=>({kind,target:n,label:(kind==='freeClear'?'免费清除':kind==='discount'?'低价清除':'同时搜查')+' · '+(n<0?'尝试港口对岸':cellLabel(n))+' · '+(free?'免费':'1 AP')}));
-}
-function useCardAction(id,target){
- if(state.phase!=='resistance')return;
- const opt=eventOptions(id).find(o=>o.target===target);
- if(!opt)return;
- const cost=['freeClear','freePair'].includes(opt.kind)?0:1;
- if(availableAP()<cost)return;
- state.eventUsedResistance.push(id);
- const other=target===-1?linkedExit(id)?.find(n=>n!==id):target;
- spend(cost);
- if(['freeClear','discount'].includes(opt.kind)){
-  const hit=state.infected.includes(other);
-  if(hit){state.infected=state.infected.filter(n=>n!==other);if(cost>0)state.nextApBonus[state.activeMap]++}
-  state.notice=hit?'已清除公开感染。':'未清除。';
- }else{
-  const area=new Set([id]);if(other!==undefined&&searchAllowed(other))area.add(other);
-  const found=state.seeds.some(s=>area.has(s.id));
-  state.seeds=state.seeds.filter(s=>!area.has(s.id));
-  state.aiEmpty=[...new Set([...state.aiEmpty,id,...(target>=0?[target]:[])])];
-  state.notice=found?'找到并清除了隐藏种子。':'未找到隐藏种子。';
+// Each affected tile grants each defender one optional card action this round.
+function weatherUseKey(source){return state.activeMap*(3*CELLS_PER_MAP)+source}
+function weatherTargets(source){
+ if(!state.yellowTiles?.includes(source)||state.eventUsedResistance.includes(weatherUseKey(source)))return [];
+ const local=state.maps[state.activeMap].coords.map((_,i)=>mapId(state.activeMap,i)).filter(id=>state.infected.includes(id)?clearAllowed(id):searchAllowed(id));
+ if(state.yellowKey==='rain4')return local.filter(n=>state.infected.includes(n)||[n,...localNeighbors(n)].some(id=>state.maps[state.activeMap].ports.includes(id%8)));
+ if(state.yellowKey==='tracks4'){
+  const visible=local.filter(id=>state.infected.includes(id));
+  if(visible.length)return visible;
  }
- log(owners[state.activeMap]+' · '+(EVENTS[state.yellowKey]||activeEvent()).name+'：'+state.notice);
+ return local;
+}
+function nextWeatherSource(){
+ return (state.yellowTiles||[]).find(id=>!state.eventUsedResistance.includes(weatherUseKey(id)));
+}
+function resolveYellow(target){
+ if(state.phase!=='resistance')return;
+ const source=nextWeatherSource();
+ if(source===undefined||!weatherTargets(source).includes(target))return;
+ state.eventUsedResistance.push(weatherUseKey(source));
+ const infected=state.infected.includes(target);
+ const seeded=state.seeds.some(seed=>seed.id===target);
+ state.infected=state.infected.filter(id=>id!==target);
+ state.seeds=state.seeds.filter(seed=>seed.id!==target);
+ if(!state.aiEmpty.includes(target))state.aiEmpty.push(target);
+ state.notice=cellLabel(target)+(infected?'：已清除公开感染。':seeded?'：找到并清除了种子。':'：未找到种子。');
+ log(owners[state.activeMap]+' · '+EVENTS[state.yellowKey].name+' · '+state.notice);
  if(wonByCleanup())return;
  selected=null;persist();render();
 }
+function weatherChoice(){
+ const source=nextWeatherSource();
+ if(source===undefined)return null;
+ const targets=weatherTargets(source);
+ return targets.find(id=>state.infected.includes(id))??targets.find(id=>!state.aiEmpty.includes(id))??null;
+}
 function actionButtons(id){
- return eventOptions(id).map(o=>'<button onclick="window.useCardAction('+id+','+o.target+')" '+((['freeClear','freePair'].includes(o.kind)?0:1)>availableAP()?'disabled':'')+'>'+o.label+'</button>').join('');
+ if(id===null)return '';
+ const source=nextWeatherSource();
+ if(source===undefined||!weatherTargets(source).includes(id))return '';
+ const label=state.infected.includes(id)?'清除本格':'搜查本格';
+ return '<button onclick="window.useCardAction('+id+')">'+EVENTS[state.yellowKey].name+' · '+label+'（免费）</button>';
 }
 function guess(){if(selected===null)return;const id=selected,cost=searchCost(id);if(!searchAllowed(id)||availableAP()<cost)return;const idx=state.seeds.findIndex(s=>s.id===id);if(searchFree(id)){state.eventUsedResistance??=[];state.eventUsedResistance.push(id)}spend(cost);if(idx>=0){state.seeds.splice(idx,1);log(`${labels[state.activeMap]} 搜索 ${cellLabel(id)}，找到并清除了隐藏种子。`);state.notice='找到了！种子已清除。';if(wonByCleanup())return}else{state.aiEmpty??=[];if(!state.aiEmpty.includes(id))state.aiEmpty.push(id);log(`${labels[state.activeMap]} 搜索 ${cellLabel(id)}，当前没有隐藏种子；可把结果告诉队友，避免重复搜索。`);state.notice='当前没有找到种子，可把结果告诉队友。'}selected=null;actionMode='';persist();render()}
 function clearInfection(){if(selected===null||!state.infected.includes(selected)||!clearAllowed(selected))return;const cost=clearCost(selected);if(availableAP()<cost)return;state.infected=state.infected.filter(x=>x!==selected);spend(cost);state.nextApBonus??=[0,0,0];state.nextApBonus[state.activeMap]++;log(`${labels[state.activeMap]} 花费 ${cost} AP 清除了一个已公开感染。此前已经埋下的种子仍会成熟；清除后该感染不会再产生新种子；下一轮本玩家个人 AP +1。`);if(wonByCleanup())return;selected=null;actionMode='';persist();render()}
@@ -847,9 +856,7 @@ function aiResistance(){
  const m=state.activeMap;let steps=0;
  while(steps++<CELLS_PER_MAP*2){
   const infected=state.infected.filter(id=>Math.floor(id/CELLS_PER_MAP)===m);
-  const actions=(state.yellowTiles||state.eventOwnership?.resistance||[]).flatMap(id=>eventOptions(id).filter(o=>o.target>=0&&(['freeClear','freePair'].includes(o.kind)||availableAP(m)>=1)).map(o=>({...o,id})));
-  const bonus=actions.find(o=>o.kind==='freeClear')||actions.find(o=>o.kind==='freePair'&&!state.aiEmpty.includes(o.target))||actions.find(o=>o.kind==='discount')||actions.find(o=>o.kind==='pair'&&!state.aiEmpty.includes(o.target));
-  if(bonus){useCardAction(bonus.id,bonus.target);if(state.phase==='finished')return;continue}
+  const choice=weatherChoice();if(choice!==null){resolveYellow(choice);if(state.phase==='finished')return;continue}
   const affordable=infected.filter(id=>clearAllowed(id)&&availableAP(m)>=clearCost(id));
   if(affordable.length){
    const target=pickBest(affordable,id=>localNeighbors(id).filter(n=>!infected.includes(n)).length);
@@ -941,8 +948,8 @@ function render(){
     main.innerHTML=`<div class="eyebrow">Spread · 初始放置</div><h2>放置两个初始隐藏种子</h2><p class="intro">在全图任选两个不同的空格放种子（可位于同一张地图）。Resistance 不会看到种子位置，也不知道拼接方式。</p><div class="actionrow"><span class="selection">${selected===null?'尚未选择位置':`已选择 ${cellLabel(selected)}`}</span><button class="gold" onclick="window.placeInitial()" ${selected===null?'disabled':''}>放置初始种子</button></div>${renderMaps('spread')}`;renderSide();return
   }
   if(state.phase==='eventSpread'){
-    const source=currentEventSource(),sources=eligibleEventSources(),choices=currentEventChoices(),kind=weatherEffect('spread')?.kind;
-    main.innerHTML=`<div class="eyebrow">Spread · 天气事件</div><h2>${activeEvent().name} · 额外播种</h2>${eventCard()}<p class="intro">${activeEvent().spread?weatherEffect('spread').description:kind==='fan'?'从沙漠感染源向不同的直接邻格播种。':'从当前路径的末端连续向外播种，不走回头路、不跳格。'}先选起点，再点绿色空格。每个公开感染的对应地形格独立结算。</p><div class="selection">${source===null?'请选择带 × 标记的公开感染格':`当前来源 ${cellLabel(source)} · 剩余 ${state.eventCharges[source]} 次 · 可放 ${choices.map(cellLabel).join('、')}`}</div><div class="actionrow"><button class="secondary" onclick="window.skipEventSpread()">跳过天气扩散</button><span class="selection">可选来源 ${sources.length} 格</span></div>${renderMaps('spread')}`;renderSide();return
+    const source=currentEventSource(),sources=eligibleEventSources(),choices=currentEventChoices(),kind=sowingEffect()?.kind;
+    main.innerHTML=`<div class="eyebrow">Spread · 天气事件</div><h2>${sowingEvent().name} · 额外播种</h2>${eventCard()}<p class="intro">${sowingEvent().spread?sowingEffect().description:kind==='fan'?'从沙漠感染源向不同的直接邻格播种。':'从当前路径的末端连续向外播种，不走回头路、不跳格。'}先选起点，再点绿色空格。每个公开感染的对应地形格独立结算。</p><div class="selection">${source===null?'请选择带 × 标记的公开感染格':`当前来源 ${cellLabel(source)} · 剩余 ${state.eventCharges[source]} 次 · 可放 ${choices.map(cellLabel).join('、')}`}</div><div class="actionrow"><button class="secondary" onclick="window.skipEventSpread()">跳过天气扩散</button><span class="selection">可选来源 ${sources.length} 格</span></div>${renderMaps('spread')}`;renderSide();return
   }
   if(state.phase==='autoSpread'){
     const source=currentAutoSource(),options=currentAutoChoices(),sources=availableAutoSources();
@@ -954,7 +961,7 @@ function render(){
   if(state.phase==='resistance'){
     const m=state.activeMap,sel=selected,selInfected=sel!==null&&state.infected.includes(sel),modeLabel=actionMode==='guess'?'搜索种子':actionMode==='clear'?'清除感染':'选择行动';
     const ap=availableAP(m);let msg=state.notice?`<div class="notice ${state.notice.includes('没有')?'warn':''}">${escapeHtml(state.notice)}</div>`:'';state.notice='';
-    main.innerHTML=`<div class="eyebrow">${escapeHtml(owners[m])} · ${escapeHtml(labels[m])}</div><h2>查看你的地图并选择行动</h2>${eventCard()}<p class="intro">先点本图的编号格，再选择搜索或清除。锚形标记是可通往其他地图的候选出海口。</p>${msg}<div class="actionrow"><span class="pill">个人行动：<strong>${state.ap[m]}</strong>　共享行动：<strong>${state.sharedPool}</strong></span><span class="pill">选择：<strong>${sel===null?'无':cellLabel(sel)}</strong></span></div><div class="modebar"><button class="gold" onclick="window.guessSeed()" ${sel===null||selInfected||!searchAllowed(sel)||ap<searchCost(sel)?'disabled':''}>搜索所选格 · ${sel===null?'1':searchCost(sel)} 点</button><button class="danger" onclick="window.clearInfection()" ${!selInfected||!clearAllowed(sel)||ap<clearCost(sel)?'disabled':''}>清除所选感染 · ${sel===null?'2':clearCost(sel)} 点</button>${actionButtons(sel)}</div><div class="action-help">搜索通常花费 1 AP，常规清除花费 2 AP；天气行动请先点对应地形格；隐藏种子按 Resistance 格计算。搜查结果可以口头分享；已埋下的种子会独立成熟，即使来源感染被清除也不受影响。</div>${renderMaps('resistance')}<div class="actionrow"><button class="secondary" onclick="window.finishMap()">结束 ${owners[m]} 行动</button></div>`;renderSide();return
+    main.innerHTML=`<div class="eyebrow">${escapeHtml(owners[m])} · ${escapeHtml(labels[m])}</div><h2>查看你的地图并选择行动</h2>${eventCard()}<p class="intro">先点本图的编号格，再选择搜索或清除。锚形标记是可通往其他地图的候选出海口。</p>${msg}<div class="actionrow"><span class="pill">个人行动：<strong>${state.ap[m]}</strong>　共享行动：<strong>${state.sharedPool}</strong></span><span class="pill">选择：<strong>${sel===null?'无':cellLabel(sel)}</strong></span></div><div class="modebar"><button class="gold" onclick="window.guessSeed()" ${sel===null||selInfected||!searchAllowed(sel)||ap<searchCost(sel)?'disabled':''}>搜索所选格 · ${sel===null?'1':searchCost(sel)} 点</button><button class="danger" onclick="window.clearInfection()" ${!selInfected||!clearAllowed(sel)||ap<clearCost(sel)?'disabled':''}>清除所选感染 · ${sel===null?'2':clearCost(sel)} 点</button>${actionButtons(sel)}</div><div class="action-help">搜索通常花费 1 AP，常规清除花费 2 AP；使用黄牌时先点自己岛上要处理的格子；隐藏种子按 Resistance 格计算。搜查结果可以口头分享；已埋下的种子会独立成熟，即使来源感染被清除也不受影响。</div>${renderMaps('resistance')}<div class="actionrow"><button class="secondary" onclick="window.finishMap()">结束 ${owners[m]} 行动</button></div>`;renderSide();return
   }
 }
 window.preparationStep=preparationStep;
@@ -975,7 +982,7 @@ window.continueHandoff=()=>{const p=state.nextPhase;state.nextRole='';state.next
 window.setMode=m=>{actionMode=m;state.mode=m;render()};
 window.guessSeed=guess;
 window.clearInfection=clearInfection;
-window.useCardAction=useCardAction;
+window.useCardAction=resolveYellow;
 window.finishMap=finishMap;
 window.toggleFinalBoard=()=>{const el=$('#finalBoard');if(el.innerHTML)el.innerHTML='';else el.innerHTML=renderMaps('spread')};
 document.addEventListener('pointermove',dragMove);
@@ -1011,7 +1018,7 @@ $('#newGameBtn').onclick=window.newGame;
 const lessons = [
   ['选择席位','1 位 Spread 对抗 3 位 Resistance。每个席位都能交给 AI。你可以先当 Spread，观察种子如何沿着路线扩散。'],
   ['连接港口','锚形标记只会出现在有外露边的三角格上。点 A 图一个港口，再点 B 图一个港口。用剩下的港口把 C 图也连进来，再点「完成拼接」。'],
-  ['埋下种子','Spread 开局放两颗种子。九张牌按绿、黄、蓝分区洗牌盖在第 2–10 天。三名 Resistance 各选自己区间的一天翻牌，事件持续到下一张天气。黄牌的 Resistance 效果持续到终局，每轮逐格判断。绿卡 S＋/R－，黄卡 S＋/R＋，蓝卡 S－/R－。每张卡只检查一种地形。随后最多两次基础扩散，主动播种上限依次为 2、3、4、5 颗。'],
+  ['埋下种子','Spread 开局放两颗种子。九张牌按绿、黄、蓝分区洗牌盖在第 2–10 天。三名 Resistance 各选自己区间的一天翻牌，绿牌在黄牌生效时结束，黄、蓝牌持续到终局。暴雨和流沙的禁搜只在当天生效。每轮逐格判断。绿卡 S＋/R－，黄卡 S＋/R＋，蓝卡 S－/R－。每张卡只检查一种地形。随后最多两次基础扩散，主动播种上限依次为 2、3、4、5 颗。'],
   ['搜查自己的地图','叶形是隐藏种子，只有 Spread 看得见。星芒是公开感染。Resistance 选一个格子，花 1 点搜索种子，或花 2 点清除公开感染。每人基础 1 点个人行动，另有团队共用的 3 点。'],
   ['沟通与胜负','可以在语音中报出地图字母、格号和搜索结果，交流免费。从第 2 轮开始，先公布上一轮未清除种子的位置，再结算事件。24 格全部有种子或感染时 Spread 胜，全部清空或撑到第 10 轮结束 Resistance 胜。']
 ];

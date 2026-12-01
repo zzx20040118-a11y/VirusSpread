@@ -172,15 +172,15 @@ const CARD_DECKS=[
  ['fog4','dust4','ice4'],['rain4','mirage4','tracks4'],['storm4','sand4','snow4']
 ];
 const CARD_RULES={
- fog4:['浓雾','plains','same',2,'每个公开感染平原格，可向最多 2 个不同的相邻空平原格各播种 1 颗。','expensive','每个未公开感染的平原格，本轮搜查该格需要 2 AP。'],
- dust4:['沙尘暴','desert','jump',1,'每个公开感染沙漠格，可越过一个相邻格，在距离恰好 2 格的空沙漠格额外播种 1 颗。','noSearch','每个未公开感染的沙漠格，本轮不能被搜查。'],
- ice4:['冰封','snow','immune',0,'每个公开感染雪地格，本轮不能被清除。','expensive','每个未公开感染的雪地格，本轮搜查该格需要 2 AP。'],
- rain4:['雨季','plains','adjacent',1,'每个公开感染平原格，可向 1 个相邻空格额外播种 1 颗。','discount','每个未公开感染的平原格，可花 1 AP 清除 1 个相邻公开感染。'],
- mirage4:['海市蜃楼','desert','island',1,'每个公开感染沙漠格，可在同一岛屿任意空沙漠格额外播种 1 颗。','free','每个未公开感染的沙漠格，本轮可免费搜查自身 1 次。'],
- tracks4:['雪地足迹','snow','same',1,'每个公开感染雪地格，可向 1 个相邻空雪地格额外播种 1 颗。','freePair','每个未公开感染的雪地格，本轮可免费同时搜查自身与 1 个相邻格。'],
- storm4:['暴雨','plains','noBasic',0,'每个公开感染平原格，本轮不能作为基础相邻传播的感染源。','freeClear','每个未公开感染的平原格，本轮可免费清除 1 个相邻公开感染。'],
- sand4:['流沙','desert','noManual',0,'每个公开感染沙漠格，本轮不能作为主动播种的起点。','pair','每个未公开感染的沙漠格，可花 1 AP 同时搜查自身与 1 个相邻格。'],
- snow4:['暴风雪','snow','noAny',0,'每个公开感染雪地格，本轮不能作为任何播种的起点。','freeClear','每个未公开感染的雪地格，本轮可免费清除 1 个相邻公开感染。']
+ fog4:['浓雾','plains','adjacent',2,'每个公开感染平原格，可向最多2个不同的相邻空格各播种1颗。','autoSeed','每个未公开感染的空平原格，自动埋入1颗隐藏种子。'],
+ dust4:['沙尘暴','desert','jump',1,'每个公开感染沙漠格，可越过1格，向距离恰好2格的空格播种1颗。','autoSeed','每个未公开感染的空沙漠格，自动埋入1颗隐藏种子。'],
+ ice4:['冰封','snow','immune',0,'每个公开感染雪地格，本轮不能被清除。','autoSeed','每个未公开感染的空雪地格，自动埋入1颗隐藏种子。'],
+ rain4:['雨季','plains','world',1,'每个公开感染平原格，可在全图任意1个空格额外播种1颗。','discount','每个未公开感染的平原格，可花1 AP清除1个相邻公开感染。'],
+ mirage4:['海市蜃楼','desert','world',1,'每个公开感染沙漠格，可在全图任意1个空格额外播种1颗。','free','每个未公开感染的沙漠格，可免费搜查自身1次。'],
+ tracks4:['雪地足迹','snow','world',1,'每个公开感染雪地格，可在全图任意1个空格额外播种1颗。','freePair','每个未公开感染的雪地格，可免费搜查自身与1个相邻格。'],
+ storm4:['暴雨','plains','erode',0,'每个公开感染平原格，移除自身及相邻格中的全部感染和种子。','clearEight','每个未公开感染的平原格，自动从全图清除最多8个感染或种子，优先公开感染。'],
+ sand4:['流沙','desert','erode',0,'每个公开感染沙漠格，移除自身及相邻格中的全部感染和种子。','clearEight','每个未公开感染的沙漠格，自动从全图清除最多8个感染或种子，优先公开感染。'],
+ snow4:['暴风雪','snow','erode',0,'每个公开感染雪地格，移除自身及相邻格中的全部感染和种子。','clearEight','每个未公开感染的雪地格，自动从全图清除最多8个感染或种子，优先公开感染。']
 };
 for(const [key,[name,terrain,kind,quota,sText,rKind,rText]] of Object.entries(CARD_RULES)){
  const color=CARD_DECKS.findIndex(deck=>deck.includes(key));
@@ -227,7 +227,7 @@ const TERRAIN_EFFECTS={
  }
 };
 // Public, editable event-only numeric settings. Existing games keep their own snapshot.
-const EVENT_TUNING_KEY='spreadResistanceEventTuningV1';
+const EVENT_TUNING_KEY='spreadResistanceEventTuningV7';
 const EVENT_TERRAINS=['plains','desert','snow'];
 const EVENT_SIDES=['spread','resistance'];
 const EVENT_SIGNS=['positive','negative'];
@@ -352,7 +352,8 @@ function eventFrontierChoices(id){
   let targets=adj;
   if(effect.kind==='jump')targets=[...new Set(adj.flatMap(neighbors))].filter(n=>n!==id&&!adj.includes(n));
   if(effect.kind==='island')targets=state.maps[Math.floor(id/8)].coords.map((_,i)=>mapId(Math.floor(id/8),i));
-  return targets.filter(n=>!occupied(n)&&(effect.kind==='adjacent'||terrainOf(n)===activeEvent().terrain));
+  if(effect.kind==='world')targets=Array.from({length:24},(_,i)=>i);
+  return targets.filter(n=>!occupied(n)&&(['adjacent','jump','world'].includes(effect.kind)||terrainOf(n)===activeEvent().terrain));
  }
  const origin=effect.kind==='fan'?id:path[path.length-1];
  return spreadNeighbors(origin).filter(n=>!occupied(n)&&!path.includes(n));
@@ -375,14 +376,21 @@ function chooseEventSpread(id){
  advanceEventSpread();
 }
 function finishEventSpread(){
- const targets=state.weatherCleanseTargets||[];
- if(targets.length){
-  state.infected=state.infected.filter(id=>!targets.includes(id));
-  state.weatherCleanseTargets=[];
-  log('天气净化完成；公开感染区已更新。');
+ if(activeEvent()?.resistance?.kind==='clearEight'){
+  let removed=0;
+  for(const id of state.eventOwnership.resistance){
+   for(let i=0;i<8;i++){
+    const target=state.infected[0]??state.seeds[0]?.id;
+    if(target===undefined)break;
+    state.infected=state.infected.filter(n=>n!==target);
+    state.seeds=state.seeds.filter(s=>s.id!==target);
+    removed++;
+   }
+  }
+  if(removed)log('蓝色天气：逐格清除了 '+removed+' 个感染或种子。');
  }
  if(!state.infected.length&&!state.seeds.length){endGame('Resistance','天气清除了全部种子与感染');return}
- if(fullCoverage()){endGame('Spread','全部 24 个区域都已感染或有隐藏种子');return}
+ if(fullCoverage()){endGame('Spread','全部24个区域都已感染或有隐藏种子');return}
  beginAutoSpread();
 }
 function runCalendarEvent(){
@@ -399,7 +407,13 @@ function runCalendarEvent(){
  const se=weatherEffect('spread'),re=weatherEffect('resistance');
  if(ev.spread){
   if(se.kind==='immune')for(const id of state.eventOwnership.spread)addWeatherLock('clear',id,1);
-  if(re.kind==='noSearch')for(const id of state.eventOwnership.resistance)addWeatherLock('search',id,1);
+  if(re.kind==='autoSeed')for(const id of state.eventOwnership.resistance)if(!occupied(id))addSeed({id,planted:state.round,matureAfter:state.round});
+  if(se.kind==='erode'){
+   const erased=new Set(state.eventOwnership.spread);
+   for(const id of state.eventOwnership.spread)for(const n of neighbors(id))if(occupied(n))erased.add(n);
+   state.infected=state.infected.filter(id=>!erased.has(id));
+   state.seeds=state.seeds.filter(seed=>!erased.has(seed.id));
+  }
   return;
  }
  function apply(effect,side){
@@ -749,7 +763,7 @@ function useCardAction(id,target){
  selected=null;persist();render();
 }
 function actionButtons(id){
- return eventOptions(id).map(o=>'<button onclick="window.useCardAction('+id+','+o.target+')" '+(o.kind!=='query'&&availableAP()<1?'disabled':'')+'>'+o.label+'</button>').join('');
+ return eventOptions(id).map(o=>'<button onclick="window.useCardAction('+id+','+o.target+')" '+((['freeClear','freePair'].includes(o.kind)?0:1)>availableAP()?'disabled':'')+'>'+o.label+'</button>').join('');
 }
 function guess(){if(selected===null)return;const id=selected,cost=searchCost(id);if(!searchAllowed(id)||availableAP()<cost)return;const idx=state.seeds.findIndex(s=>s.id===id);if(searchFree(id)){state.eventUsedResistance??=[];state.eventUsedResistance.push(id)}spend(cost);if(idx>=0){state.seeds.splice(idx,1);log(`${labels[state.activeMap]} 搜索 ${cellLabel(id)}，找到并清除了隐藏种子。`);state.notice='找到了！种子已清除。';if(wonByCleanup())return}else{state.aiEmpty??=[];if(!state.aiEmpty.includes(id))state.aiEmpty.push(id);log(`${labels[state.activeMap]} 搜索 ${cellLabel(id)}，当前没有隐藏种子；可把结果告诉队友，避免重复搜索。`);state.notice='当前没有找到种子，可把结果告诉队友。'}selected=null;actionMode='';persist();render()}
 function clearInfection(){if(selected===null||!state.infected.includes(selected)||!clearAllowed(selected))return;const cost=clearCost(selected);if(availableAP()<cost)return;state.infected=state.infected.filter(x=>x!==selected);spend(cost);state.nextApBonus??=[0,0,0];state.nextApBonus[state.activeMap]++;log(`${labels[state.activeMap]} 花费 ${cost} AP 清除了一个已公开感染。此前已经埋下的种子仍会成熟；清除后该感染不会再产生新种子；下一轮本玩家个人 AP +1。`);if(wonByCleanup())return;selected=null;actionMode='';persist();render()}

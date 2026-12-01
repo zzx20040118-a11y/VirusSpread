@@ -15,6 +15,11 @@ for(let i=0;i<6;i++)preparationStep();
 assert.equal(state.phase,'cards');
 for(let i=0;i<3;i++)preparationStep();
 assert.deepEqual(Object.keys(state.calendar.rolls),['3','6','9']);
+for(const [i,day] of eventDays.entries()){
+  assert.ok(CARD_DECKS[i].includes(state.calendar.events[day]));
+  assert.equal(state.calendar.rolls[day].spread,i===2?'negative':'positive');
+  assert.equal(state.calendar.rolls[day].resistance,i===0?'negative':'positive');
+}
 continueHandoff();aiStitch();
 assert.equal(state.phase,'setup');assert.equal(state.links.length,2);assert.ok(mapsConnected());
 assert.deepEqual(Array.from({length:10},(_,i)=>manualLimit(i+1)),[0,2,3,3,3,3,4,4,5,5]);
@@ -32,3 +37,42 @@ makeGame();state.round=10;state.seeds=[{id:0,planted:10}];finishResistanceRound(
 state.infected=Array.from({length:23},(_,i)=>i+1);finishResistanceRound();assert.equal(state.winner,'Spread');
 `)(assert);
 console.log('Tabletop rule checks passed.');
+Function('assert',engine + `
+makeGame();
+const src=0, near=localNeighbors(src)[0];
+const island=Array.from({length:8},(_,i)=>i);
+for(const [key,[,terrain]] of Object.entries(CARD_RULES)){
+  for(const m of state.maps)m.terrain.fill(terrain);
+  state.round=3;state.calendar={events:{3:key},rolls:{3:{spread:'positive',resistance:'positive'}}};
+  state.infected=[src];state.seeds=[{id:near,planted:2}];state.weatherLocks={};state.eventParameters={};
+  runCalendarEvent();prepareEventSeeds();
+  assert.ok(eventSide(near,'resistance'));assert.ok(eventSide(src,'spread'));
+  state.phase='resistance';state.activeMap=0;state.ap=[1,1,1];state.sharedPool=3;state.autoSources=[src];state.autoUsed=[];state.autoCount=0;
+  const options=eventFrontierChoices(src);
+  if(key==='fog4'||key==='ice4')assert.equal(searchAllowed(near),false);
+  if(key==='fog4'){assert.equal(state.eventCharges[src],2);assert.ok(options.every(n=>neighbors(src).includes(n)))}
+  if(key==='dust4'){assert.equal(searchCost(near),2);assert.deepEqual(options.sort(),[...new Set(neighbors(src).flatMap(neighbors))].filter(n=>!occupied(n)&&!neighbors(src).includes(n)).sort())}
+  if(key==='ice4')assert.equal(clearAllowed(src),false);
+  if(key==='rain4'||key==='mirage4'){
+    assert.equal(searchCost(near),0);selected=near;guess();assert.equal(searchCost(near),1);assert.equal(state.ap[0],1);
+    if(key==='mirage4')assert.deepEqual(options,island.filter(n=>n!==src&&n!==near));
+  }
+  if(key==='tracks4'){
+    useCardAction(near,near);assert.equal(state.notice,'雪地足迹：有隐藏种子。');assert.equal(state.seeds.length,1);
+    assert.equal(state.ap[0],1);assert.deepEqual(eventOptions(near),[]);
+  }
+  if(key==='storm4'){
+    assert.deepEqual(availableAutoSources(),[]);assert.ok(manualSource(src));useCardAction(near,src);
+    assert.equal(state.ap[0],0);assert.equal(state.nextApBonus[0],1);assert.deepEqual(state.infected,[]);
+  }
+  if(key==='sand4'){
+    assert.equal(manualSource(src),false);const target=localNeighbors(near)[0];useCardAction(near,target);
+    assert.equal(state.ap[0],0);assert.equal(state.seeds.length,0);
+  }
+  if(key==='snow4'){
+    assert.deepEqual(availableAutoSources(),[]);assert.equal(manualSource(near),true);
+    state.seeds[0].planted=3;assert.equal(manualSource(near),false);
+  }
+}
+`)(assert);
+console.log('Nine V4 card checks passed.');

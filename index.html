@@ -172,17 +172,17 @@ const CARD_DECKS=[
  ['fog4','dust4','ice4'],['rain4','mirage4','tracks4'],['storm4','sand4','snow4']
 ];
 const CARD_RULES={
- fog4:["浓雾","plains","weatherSprout",0,"每轮在最多2个空平原格各埋1颗隐藏种子。","searchExtra","搜查未公开感染的平原格多花1 AP。"],
- dust4:["沙尘暴","desert","weatherSprout",0,"每轮在最多2个空沙漠格各埋1颗隐藏种子。","searchExtra","搜查未公开感染的沙漠格多花1 AP。"],
- ice4:["冰封","snow","weatherSprout",0,"每轮在最多2个空雪地格各埋1颗隐藏种子。","searchExtra","搜查未公开感染的雪地格多花1 AP。"],
- rain4:["雨季","plains","manualBonus",1,"每轮可沿正常传播路线额外播种最多1颗，位置由Spread选择。","apBonus","每名Resistance每轮获得1点额外个人AP，自由决定搜查或清除。"],
- mirage4:["海市蜃楼","desert","manualBonus",1,"每轮可沿正常传播路线额外播种最多1颗，位置由Spread选择。","apBonus","每名Resistance每轮获得1点额外个人AP，自由决定搜查或清除。"],
- tracks4:["雪地足迹","snow","manualBonus",1,"每轮可沿正常传播路线额外播种最多1颗，位置由Spread选择。","apBonus","每名Resistance每轮获得1点额外个人AP，自由决定搜查或清除。"],
+ fog4:["浓雾","plains","weatherSprout",0,"每轮在最多4个空平原格各埋1颗隐藏种子。","searchExtra","搜查未公开感染的平原格多花1 AP。"],
+ dust4:["沙尘暴","desert","weatherSprout",0,"每轮在最多4个空沙漠格各埋1颗隐藏种子。","searchExtra","搜查未公开感染的沙漠格多花1 AP。"],
+ ice4:["冰封","snow","weatherSprout",0,"每轮在最多4个空雪地格各埋1颗隐藏种子。","searchExtra","搜查未公开感染的雪地格多花1 AP。"],
+ rain4:["雨季","plains","manualBonus",4,"每轮可沿正常传播路线额外播种最多4颗，位置由Spread选择。","apBonus","每名Resistance每轮获得5点额外个人AP，自由决定搜查或清除。"],
+ mirage4:["海市蜃楼","desert","manualBonus",4,"每轮可沿正常传播路线额外播种最多4颗，位置由Spread选择。","apBonus","每名Resistance每轮获得5点额外个人AP，自由决定搜查或清除。"],
+ tracks4:["雪地足迹","snow","manualBonus",4,"每轮可沿正常传播路线额外播种最多4颗，位置由Spread选择。","apBonus","每名Resistance每轮获得5点额外个人AP，自由决定搜查或清除。"],
  storm4:["暴雨","plains","slowSpread",0,"每轮不能基础扩散，主动播种最多2颗。","searchExtra","搜查未公开感染的平原格多花1 AP。"],
  sand4:["流沙","desert","slowSpread",0,"每轮不能基础扩散，主动播种最多2颗。","searchExtra","搜查未公开感染的沙漠格多花1 AP。"],
  snow4:["暴风雪","snow","slowSpread",0,"每轮不能基础扩散，主动播种最多2颗。","searchExtra","搜查未公开感染的雪地格多花1 AP。"]
 };
-const WEATHER_SPROUT_PER_ROUND=2, WEATHER_YELLOW_AP_PER_PLAYER=1, WEATHER_BLUE_SEEDS_PER_ROUND=2;
+const WEATHER_SPROUT_PER_ROUND=4, WEATHER_YELLOW_AP_PER_PLAYER=5, WEATHER_BLUE_SEEDS_PER_ROUND=2;
 for(const [key,[name,terrain,kind,quota,sText,rKind,rText]] of Object.entries(CARD_RULES)){
  const color=CARD_DECKS.findIndex(deck=>deck.includes(key));
  EVENTS[key]={name,terrain,color,spread:{kind,quota,name,description:sText},resistance:{kind:rKind,name,description:rText}};

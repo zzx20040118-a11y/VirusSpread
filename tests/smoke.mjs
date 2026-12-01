@@ -13,9 +13,16 @@ for(let i=0;i<8;i++)preparationStep();
 assert.equal(state.phase,'bags');
 for(let i=0;i<6;i++)preparationStep();
 assert.equal(state.phase,'cards');
-for(let i=0;i<3;i++)preparationStep();
-assert.deepEqual(Object.keys(state.calendar.rolls),['3','6','9']);
-for(const [i,day] of eventDays.entries()){
+const slots=JSON.stringify(state.calendar.slots);
+assert.equal(new Set(Object.values(state.calendar.slots)).size,9);
+assert.equal((calendarCard(0).match(/onclick=/g)||[]).length,3);
+preparationStep(5);assert.equal(state.setupIndex,0);
+const choices=[4,5,10];
+for(const day of choices)preparationStep(day);
+assert.equal(JSON.stringify(state.calendar.slots),slots);
+assert.deepEqual(Object.keys(state.calendar.rolls),['4','5','10']);
+for(const [i,day] of choices.entries()){
+  assert.equal(state.calendar.events[day],state.calendar.slots[day]);
   assert.ok(CARD_DECKS[i].includes(state.calendar.events[day]));
   assert.equal(state.calendar.rolls[day].spread,i===2?'negative':'positive');
   assert.equal(state.calendar.rolls[day].resistance,i===0?'negative':'positive');
@@ -97,3 +104,13 @@ makeGame();state.round=6;state.eventId='rain4';state.eventOwnership={spread:[0],
 delete state.weatherFronts;state.infected=[0];applyWeatherFront('spread');assert.deepEqual(state.seeds,[]);
 `)(assert);
 console.log('Terrain reach, cleanup timing, immediate victories and old saves passed.');
+Function('assert',engine + `
+for(const a of eventWindows[0])for(const b of eventWindows[1])for(const c of eventWindows[2]){
+ makeGame();state.phase='cards';const picked=[a,b,c];
+ for(const day of picked)preparationStep(day);
+ for(let day=2;day<=10;day++){
+  state.round=day;runCalendarEvent();assert.equal(eventId(),picked.includes(day)?state.calendar.slots[day]:'');
+ }
+}
+`)(assert);
+console.log('All 27 day selections passed.');

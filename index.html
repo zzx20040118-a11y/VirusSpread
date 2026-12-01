@@ -111,6 +111,11 @@ body{background-color:#eee8d9;background-image:repeating-linear-gradient(0deg,tr
 .event-duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:9px 0}.event-side{padding:9px;border-radius:7px;border:1px solid #d4c7ae;background:#f7f1e5}.event-side.pos{border-left:4px solid #6e9273}.event-side.neg{border-left:4px solid #b47762}.event-side strong{display:block;font-size:13px}.event-side small{line-height:1.45}.triangle-cell.search-blocked{box-shadow:inset 0 0 0 3px #bc9456!important}.triangle-cell.clear-blocked{box-shadow:inset 0 0 0 3px #b36767!important}.triangle-cell.source-blocked{outline:2px solid #a65767}.triangle-cell.sowing-ban{box-shadow:inset 0 0 0 3px #735a4a!important}@media(max-width:600px){.event-duo{grid-template-columns:1fr}}
 .calendar-details{display:grid;gap:7px;margin-top:10px}.calendar-detail{padding:7px 8px;background:#f5efe4;border-radius:6px;text-align:left}.calendar-detail strong{display:block;font-size:12px}.calendar-detail small{display:block;line-height:1.45;margin-top:2px}.calendar-signs{display:flex;flex-direction:column;font-size:10px;line-height:1.05;font-weight:800}.calendar-signs span{white-space:nowrap}
 .event-tuner-dialog{width:min(620px,94vw);max-height:84vh;overflow:auto;border:1px solid #b8a58c;border-radius:13px;padding:22px;background:#f8f3e9;color:#30291f}.event-tuner-dialog::backdrop{background:#241d19aa}.event-tuner-group{margin-top:14px;border-top:1px solid #d7c9b5;padding-top:9px}.event-tuner-group h3{margin:3px 0 9px}.event-tuner-cell{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #e4d8ca}.event-tuner-cell span:first-child{min-width:0}.event-tuner-cell b{display:block;font-size:13px}.event-tuner-cell small{font-size:11px;opacity:.8}.event-tuner-control{display:flex;gap:6px;align-items:center}.event-tuner-control input{width:64px;padding:5px 6px;text-align:center;color:#30291f;background:#fffdf9;border:1px solid #b9a78e;border-radius:6px;font-size:14px}.event-tuner-control small{min-width:40px}.event-tuner-dialog .actionrow{margin-top:15px;flex-wrap:wrap}#eventTunerStatus{font-size:12px;color:#655443}
+.calendar-day.card-back{border-top:4px solid var(--deck-color);padding:3px;color:#363128}
+.calendar-day.deck-0{--deck-color:#497654}.calendar-day.deck-1{--deck-color:#b88a27}.calendar-day.deck-2{--deck-color:#407294}
+button.card-back{outline:2px solid var(--deck-color);outline-offset:-2px;cursor:pointer}
+button.card-back:focus-visible{outline:3px solid #221f19;outline-offset:1px}
+@media(max-width:680px){.calendar-track{grid-template-columns:repeat(5,minmax(0,1fr))}.calendar-day{min-height:44px}}
 </style>
 </head>
 <body>
@@ -144,7 +149,7 @@ const CELLS_PER_MAP=8;
 
 const MAX_ROUNDS=10;
 const shieldColors=['绿色','黄色','蓝色'];
-const eventDays=[3,6,9];
+const eventWindows=[[2,3,4],[5,6,7],[8,9,10]];
 function manualLimit(round){return round===1?0:round===2?2:round<=6?3:round<=8?4:5}
 function randomScreens(){
   const screens=['Spread',...owners];
@@ -283,6 +288,16 @@ const CALENDARS=[
  {name:'C · 干旱与冰封',events:{3:'thaw',6:'heatwave',9:'freeze'}},
  {name:'D · 融雪与塌陷',events:{3:'sinkhole',6:'sandstorm',9:'blizzard'}}
 ];
+function dealCalendarSlots(revealed={}){
+ const slots={};
+ for(const [i,days] of eventWindows.entries()){
+  const cards=CARD_DECKS[i].filter(key=>!days.some(day=>revealed[day]===key));
+  for(const day of days){
+   slots[day]=revealed[day]||cards.splice(rand(cards.length),1)[0];
+  }
+ }
+ return slots;
+}
 function drawCalendar(base){
  // Draw the full set of results ONCE when the game starts.
  // Both factions can see the already-fixed results in the calendar.
@@ -381,7 +396,7 @@ function frontDescription(key){
 }
 function applyWeatherFront(side){
  const reach=state.weatherFronts&&WEATHER_REACH[eventId()];
- if(!reach||state.round!==eventDays[activeEvent().color])return;
+ if(!reach||!eventWindows[activeEvent().color].includes(state.round))return;
  const steps=reach[side==='spread'?0:1];
  const area=new Set(state.eventOwnership[side]);
  let frontier=[...area];
@@ -457,11 +472,17 @@ function eventCard(){
   '<div class="event-side '+(rv?'pos':'neg')+'"><strong>Resistance '+(rv?'＋':'－')+' · '+re.name+'</strong><small>'+describeEventEffect(re)+'</small></div></div>'+
   frontDescription(eventId())+'<small>'+note+'。按事件触发时的状态判定，隐藏种子不暴露。</small></div></div>';
 }
-function calendarCard(){
+function calendarCard(picking=null){
  const c=state.calendar;
  const days=Array.from({length:10},(_,i)=>{
   const round=i+1,key=c.events[round],ev=EVENTS[key],roll=c.rolls?.[round];
   const marks=roll?'<small class="calendar-signs"><span>S'+(roll.spread==='positive'?'+':'−')+'</span><span>R'+(roll.resistance==='positive'?'+':'−')+'</span></small>':'';
+  if(c.slots&&round>=2&&!key){
+   const index=eventWindows.findIndex(days=>days.includes(round));
+   const back='<span>第 '+round+' 天</span><b>'+shieldColors[index]+'牌背</b>';
+   if(index===picking)return '<button class="calendar-day card-back deck-'+index+'" onclick="window.preparationStep('+round+')" aria-label="翻开第 '+round+' 天的牌">'+back+'</button>';
+   return '<div class="calendar-day card-back deck-'+index+'">'+back+'</div>';
+  }
   return '<div class="calendar-day '+(round===state.round?'now ':'')+(key?'has-event':'')+'"><span>'+round+'</span><b>'+(ev?TERRAIN[ev.terrain].icon:'·')+'</b>'+marks+'</div>';
  }).join('');
  const details=Object.entries(c.events).map(([r,key])=>{
@@ -472,7 +493,7 @@ function calendarCard(){
    '<small>Spread '+(roll.spread==='positive'?'＋':'－')+' '+s.name+' · '+describeEventEffect(s)+'</small>'+
    '<small>Resistance '+(roll.resistance==='positive'?'＋':'－')+' '+res.name+' · '+describeEventEffect(res)+'</small>'+frontDescription(key)+'</div>';
  }).join('');
- return '<div class="calendar-block"><strong>☷ 本局日历 · '+c.name+'</strong><small>开局已经确定全部正负效果，本局不会再随机</small><div class="calendar-track">'+days+'</div><div class="calendar-details">'+details+'</div></div>';
+ return '<div class="calendar-block"><strong>☷ 本局日历 · '+c.name+'</strong><small>仅翻开的事件在对应日期生效</small><div class="calendar-track">'+days+'</div><div class="calendar-details">'+details+'</div></div>';
 }
 
 const mapNames=['北湾三角洲','东岬群岛','长风海角','翡翠滩','月影湾','赤岩海岸','银沙群岛','霜叶半岛','紫藤岬','琥珀群礁','苍蓝港','珊瑚滩','暮光湾','青岚群岛','金雀海角'];
@@ -575,7 +596,7 @@ function upgradeCoasts() {
 }
 function makeGame(ai=aiSetup){
   const tiles=shuffled(layoutPool).slice(0,3).map(compactLayout);
-  const calendar={name:'本局三色日历',events:{},rolls:{}};
+  const calendar={name:'本局三色日历',slots:dealCalendarSlots(),events:{},rolls:{}};
   const eventParameters={...eventTuningDraft};
   state={calendar,eventParameters,terrainWeatherVersion:3,weatherFronts:true,openingElimination:false,eventId:'',eventFreeUsed:0,eventOwnership:{spread:[],resistance:[]},eventUsedResistance:[],eventCharges:{},eventFrontier:{},weatherRoll:null,weatherLocks:{},weatherCleanseTargets:[],coastalVersion:1,round:1,phase:'screens',screens:randomScreens(),setupIndex:0,showScreen:false,nextPhase:'',nextRole:'',ai:{spread:!!ai.spread,resistance:[...ai.resistance]},aiEmpty:[],maps:tiles.map(t=>({name:t.name,coords:t.coords,ports:t.ports,terrain:Array.from({length:CELLS_PER_MAP},()=>['plains','desert','snow'][rand(3)]),color:t.color,coast:t.coast})),positions:[{x:20,y:80},{x:395,y:250},{x:770,y:80}],links:[],stitchPairIndex:0,stitchNotice:'',seeds:[],setupSeedIds:[],autoSources:[],autoIndex:0,autoUsed:[],autoCount:0,autoExtraCount:0,autoExtraUsed:[],nextApBonus:[0,0,0],infected:[],meter:1,ap:[0,0,0],sharedPool:0,activeMap:0,spreadLeft:0,selected:null,mode:'',winner:'',winReason:'',log:['新游戏开始。Spread 先把三个地图的出海口两两连接。']};
   selected=null;actionMode='';persist();render();
@@ -598,6 +619,7 @@ function load(){
   state=JSON.parse(saved);
   // Upgrade an in-progress old save once, without changing its remaining calendar again.
   if(!state.calendar?.rolls)state.calendar=drawCalendar(state.calendar);
+  if(['screens','bags','cards'].includes(state.phase)&&!state.calendar.slots)state.calendar.slots=dealCalendarSlots(state.calendar.events);
   upgradeCoasts();
   state.weatherLocks??={};state.weatherCleanseTargets??=[];
   state.ai??={spread:false,resistance:[false,false,false]};state.aiEmpty??=[];
@@ -645,7 +667,7 @@ function beginResistanceRound(){
   handoff(owners[0],'resistance-0');
 }
 function handoff(role,next){state.phase='handoff';state.nextRole=role;state.nextPhase=next;selected=null;actionMode='';persist();render()}
-function preparationStep(){
+function preparationStep(day){
   if(state.phase==='screens'){
     if(!state.showScreen){state.showScreen=true}
     else {state.showScreen=false;state.setupIndex++;if(state.setupIndex===4){state.setupIndex=0;state.phase='bags'}}
@@ -653,9 +675,9 @@ function preparationStep(){
     if(!state.showScreen)state.showScreen=true;
     else {state.showScreen=false;if(++state.setupIndex===3){state.setupIndex=0;state.phase='cards'}}
   }else if(state.phase==='cards'){
-    const index=state.setupIndex,day=eventDays[index];
-    const deck=CARD_DECKS[index];
-    const key=deck[rand(deck.length)];
+    const index=state.setupIndex;
+    if(!eventWindows[index]?.includes(day)||state.calendar.events[day])return;
+    const key=state.calendar.slots[day];
     const roll={spread:index===2?'negative':'positive',resistance:index===0?'negative':'positive'};
     state.calendar.events[day]=key;state.calendar.rolls[day]=roll;
     state.setupIndex++;
@@ -664,16 +686,21 @@ function preparationStep(){
   persist();render();
 }
 function renderPreparation(){
-  const index=state.setupIndex,role=state.screens[index],isScreen=state.phase==='screens';
+  const index=state.setupIndex,role=state.screens[index];
   if(state.phase==='bags'){
     $('#main').innerHTML='<div class="handoff"><h2>'+owners[index]+' · 地图袋 A</h2><p>'+(state.showScreen?'请向 Spread 报告地图名称：'+escapeHtml(state.maps[index].name):'请将设备交给该玩家，抽取自己的岛屿。')+'</p><button onclick="window.preparationStep()">'+(state.showScreen?'确认并交接':'抽取地图')+'</button></div>';
     $('#side').textContent='';return;
   }
+  if(state.phase==='cards'){
+   const days=eventWindows[index];
+   $('#main').innerHTML='<h2>'+owners[index]+' · 翻开一张'+shieldColors[index]+'事件卡</h2><p>点击第 '+days[0]+'–'+days[2]+' 天中的一张牌背。选中的日期就是事件日。</p>'+calendarCard(index);
+   $('#side').textContent='';return;
+  }
   const m=owners.indexOf(role);
-  const title=isScreen?(state.showScreen?role:'请将设备交给玩家 '+(index+1)):owners[index]+' · '+shieldColors[index]+'牌组';
-  const details=isScreen?(state.showScreen?(m<0?'领取地图底板与白板笔，稍后秘密连接两组港口。':shieldColors[m]+'挡板 · 个人 AP ×1。团队每轮共享 3 AP。'):'确认只有本人看屏幕后，翻开身份挡板。'):'翻开一张事件卡，放到第 '+eventDays[index]+' 天。';
-  $('#main').innerHTML='<div class="handoff"><h2>'+title+'</h2><p>'+details+'</p><button onclick="window.preparationStep()">'+(isScreen?(state.showScreen?'收起挡板并交接':'查看我的身份'):'翻开事件卡')+'</button></div>';
-  $('#side').innerHTML=isScreen?'':calendarCard();
+  const title=state.showScreen?role:'请将设备交给玩家 '+(index+1);
+  const details=state.showScreen?(m<0?'领取地图底板与白板笔，稍后秘密连接两组港口。':shieldColors[m]+'挡板 · 个人 AP ×1。团队每轮共享 3 AP。'):'确认只有本人看屏幕后，翻开身份挡板。';
+  $('#main').innerHTML='<div class="handoff"><h2>'+title+'</h2><p>'+details+'</p><button onclick="window.preparationStep()">'+(state.showScreen?'收起挡板并交接':'查看我的身份')+'</button></div>';
+  $('#side').textContent='';
 }
 function undoStitch(){if(state.links.length===0)return;state.links.pop();state.stitchPairIndex=state.links.length;selected=null;state.stitchNotice='已撤回最近一组港口连接。';persist();render()}
 function mapsConnected(){const seen=new Set([0]);let changed=true;while(changed){changed=false;for(const [a,b] of state.links){const ma=Math.floor(a/CELLS_PER_MAP),mb=Math.floor(b/CELLS_PER_MAP);if(seen.has(ma)&&!seen.has(mb)){seen.add(mb);changed=true}if(seen.has(mb)&&!seen.has(ma)){seen.add(ma);changed=true}}}return seen.size===3}
@@ -860,7 +887,7 @@ function aiResistance(){
  }
  persist();finishMap();
 }
-function runAI(){if(['screens','bags','cards'].includes(state?.phase)){const role=state.phase==='screens'?state.screens[state.setupIndex]:owners[state.setupIndex];if(isAISeat(role))preparationStep();else render();return}if(state?.phase==='stitch'&&state.ai?.spread){aiStitch();return}if(state?.phase==='setup'&&state.ai?.spread){aiPlaceInitialSeeds();return}if(state?.phase==='handoff'&&isAISeat(state.nextRole)){continueHandoff();return}if(state?.phase==='eventSpread'&&state.ai?.spread){aiEventSpread();return}if(state?.phase==='autoSpread'&&state.ai?.spread){aiAutoSpread();return}if(state?.phase==='spread'&&state.ai?.spread){aiSpread();return}if(state?.phase==='resistance'&&state.ai?.resistance[state.activeMap])aiResistance()}
+function runAI(){if(['screens','bags','cards'].includes(state?.phase)){const role=state.phase==='screens'?state.screens[state.setupIndex]:owners[state.setupIndex];if(isAISeat(role))preparationStep(state.phase==='cards'?eventWindows[state.setupIndex][rand(3)]:undefined);else render();return}if(state?.phase==='stitch'&&state.ai?.spread){aiStitch();return}if(state?.phase==='setup'&&state.ai?.spread){aiPlaceInitialSeeds();return}if(state?.phase==='handoff'&&isAISeat(state.nextRole)){continueHandoff();return}if(state?.phase==='eventSpread'&&state.ai?.spread){aiEventSpread();return}if(state?.phase==='autoSpread'&&state.ai?.spread){aiAutoSpread();return}if(state?.phase==='spread'&&state.ai?.spread){aiSpread();return}if(state?.phase==='resistance'&&state.ai?.resistance[state.activeMap])aiResistance()}
 function scheduleAI(){if(aiTimer!==null||!state)return;const prepRole=state.phase==='screens'?state.screens[state.setupIndex]:owners[state.setupIndex];
 const active=(['screens','bags','cards'].includes(state.phase)&&isAISeat(prepRole))||(state.phase==='stitch'&&state.ai?.spread)||(state.phase==='setup'&&state.ai?.spread)||(state.phase==='handoff'&&isAISeat(state.nextRole))||(state.phase==='eventSpread'&&state.ai?.spread)||(state.phase==='autoSpread'&&state.ai?.spread)||(state.phase==='spread'&&state.ai?.spread)||(state.phase==='resistance'&&state.ai?.resistance[state.activeMap]);if(!active)return;aiTimer=setTimeout(()=>{aiTimer=null;runAI()},420)}
 function cellLabel(id){return `${state.maps[Math.floor(id/CELLS_PER_MAP)].name} Zone ${id%CELLS_PER_MAP+1}`}
@@ -912,7 +939,7 @@ function render(){
     $('#side').textContent = '';
     return;
   }
-    const main=$('#main');main.classList.remove('stitch-main');if(!state){main.innerHTML=`<div class="eyebrow">可直接在浏览器运行 · 单设备轮流操作</div><h2>Spread 把种子埋进地图，Resistance 找出并清除它们。</h2><p class="intro"><strong>地形 × 双阵营随机天气测试版</strong>。每局第 3、6、9 轮发生地形天气，三人各从绿、黄、蓝牌组翻一张；颜色固定双方正负效果，日历直接公开且全局固定；每张地图的八个格子随机拥有平原、沙漠或雪地，出海口与地形重叠。10 轮之内 Spread 必须占满全图，Resistance 只需守住任何空格。<br>基础玩法：从 15 种不同形状及颜色的不同轮廓的地图中抽出三张三角地图，每张由 8 个共边相接的编号区域组成，并有 5 个出海口候选。Spread 先点击配对出海口拼图，随后 Spread 在全图任选两个不同格子放置初始种子（可同图）；Resistance 只看自己的地图，不知道拼接方式。上轮剩余种子在新一轮开始时公开成感染；Spread 每轮最多选择 2 个公开感染自行决定传播位置，再由 Resistance 应对。共边相接的三角格最多沿三条共边传播。</p><div class="howto"><div class="how"><b>① Spread 拼地图</b><span>三角区域只有共边才相邻，沿三条边传播。点击两个不同地图的出海口完成一条连接；再选一对港口把三张地图连起来。</span></div><div class="how"><b>② Spread 放种子</b><span>Spread 在全图任意两个不同格子放初始种子（可同图）；第 2 / 3–6 / 7–8 / 9–10 轮主动播种上限分别为 2 / 3 / 4 / 5 颗，额外天气扩散单独从对应感染地形格发动。</span></div><div class="how"><b>③ Resistance 应对</b><span>每位 Resistance 每轮有 1 次行动，团队另有 3 次共享行动，不需要预先分配。搜索种子通常用 1 AP，清除公开感染花费 2 AP。每清除 1 个，行动者下一轮个人 AP +1。搜查结果可以自由告诉队友，交流不消耗行动。</span></div><div class="how"><b>④ 爆发蔓延</b><span>Spread 阶段开始时，Spread 每轮最多选择 2 个成熟感染向相邻空格埋下隐藏种子，随后 Resistance 才能搜索或清除。下轮开始时，剩余种子先成熟并报出岛名和 Zone 编号，再结算天气。</span></div></div><div class="notice">可在屏幕上方分别选择人类或 AI 席位。单设备轮流操作时会提示交接；Resistance 看不到 Spread 的种子和出海口拼接方式。</div><div class="terrain-legend">🌿 平原　☀ 沙漠　❄ 雪地　⚓ 出海口　🦠 公开感染　🌾 隐藏种子<br>开局日历已经随机生成并公开了每个事件的两方正负效果，不会临时重抽。公开感染格属于 Spread；空格和隐藏种子格属于 Resistance。地图显示封锁状态，不需要计算储备。</div><div class="actionrow"><button onclick="window.newGame()">开始新游戏</button></div><p class="footer-note">胜负：Spread 在 10 轮内占满全图获胜；Resistance 清空感染或撑过第 10 轮获胜。</p>`;$('#side').innerHTML=`<h3>原型规则</h3><div class="rulebox"><strong>Resistance 行动</strong><br>每人每轮基础 1 AP，团队共享 3 AP。搜索通常 1 AP；清除感染花费 2 AP。</div><div class="rulebox"><strong>地图拼接</strong><br>每张地图由 8 个共边相接的三角区域组成，Spread 从 5 个标记出海口中连接两组不同地图。</div><div class="rulebox"><strong>自动保存</strong><br>游戏进度保存在当前浏览器，刷新页面后可以继续。</div>`;return}
+    const main=$('#main');main.classList.remove('stitch-main');if(!state){main.innerHTML=`<div class="eyebrow">可直接在浏览器运行 · 单设备轮流操作</div><h2>Spread 把种子埋进地图，Resistance 找出并清除它们。</h2><p class="intro"><strong>地形 × 双阵营随机天气测试版</strong>。九张事件卡盖在第 2–10 天。三名 Resistance 分别从第 2–4、5–7、8–10 天选一天翻牌；颜色固定双方正负效果，日历直接公开且全局固定；每张地图的八个格子随机拥有平原、沙漠或雪地，出海口与地形重叠。10 轮之内 Spread 必须占满全图，Resistance 只需守住任何空格。<br>基础玩法：从 15 种不同形状及颜色的不同轮廓的地图中抽出三张三角地图，每张由 8 个共边相接的编号区域组成，并有 5 个出海口候选。Spread 先点击配对出海口拼图，随后 Spread 在全图任选两个不同格子放置初始种子（可同图）；Resistance 只看自己的地图，不知道拼接方式。上轮剩余种子在新一轮开始时公开成感染；Spread 每轮最多选择 2 个公开感染自行决定传播位置，再由 Resistance 应对。共边相接的三角格最多沿三条共边传播。</p><div class="howto"><div class="how"><b>① Spread 拼地图</b><span>三角区域只有共边才相邻，沿三条边传播。点击两个不同地图的出海口完成一条连接；再选一对港口把三张地图连起来。</span></div><div class="how"><b>② Spread 放种子</b><span>Spread 在全图任意两个不同格子放初始种子（可同图）；第 2 / 3–6 / 7–8 / 9–10 轮主动播种上限分别为 2 / 3 / 4 / 5 颗，额外天气扩散单独从对应感染地形格发动。</span></div><div class="how"><b>③ Resistance 应对</b><span>每位 Resistance 每轮有 1 次行动，团队另有 3 次共享行动，不需要预先分配。搜索种子通常用 1 AP，清除公开感染花费 2 AP。每清除 1 个，行动者下一轮个人 AP +1。搜查结果可以自由告诉队友，交流不消耗行动。</span></div><div class="how"><b>④ 爆发蔓延</b><span>Spread 阶段开始时，Spread 每轮最多选择 2 个成熟感染向相邻空格埋下隐藏种子，随后 Resistance 才能搜索或清除。下轮开始时，剩余种子先成熟并报出岛名和 Zone 编号，再结算天气。</span></div></div><div class="notice">可在屏幕上方分别选择人类或 AI 席位。单设备轮流操作时会提示交接；Resistance 看不到 Spread 的种子和出海口拼接方式。</div><div class="terrain-legend">🌿 平原　☀ 沙漠　❄ 雪地　⚓ 出海口　🦠 公开感染　🌾 隐藏种子<br>开局日历已经随机生成并公开了每个事件的两方正负效果，不会临时重抽。公开感染格属于 Spread；空格和隐藏种子格属于 Resistance。地图显示封锁状态，不需要计算储备。</div><div class="actionrow"><button onclick="window.newGame()">开始新游戏</button></div><p class="footer-note">胜负：Spread 在 10 轮内占满全图获胜；Resistance 清空感染或撑过第 10 轮获胜。</p>`;$('#side').innerHTML=`<h3>原型规则</h3><div class="rulebox"><strong>Resistance 行动</strong><br>每人每轮基础 1 AP，团队共享 3 AP。搜索通常 1 AP；清除感染花费 2 AP。</div><div class="rulebox"><strong>地图拼接</strong><br>每张地图由 8 个共边相接的三角区域组成，Spread 从 5 个标记出海口中连接两组不同地图。</div><div class="rulebox"><strong>自动保存</strong><br>游戏进度保存在当前浏览器，刷新页面后可以继续。</div>`;return}
   if(state.phase==='finished'){
     const spread=state.winner==='Spread',opening=!!state.openingElimination;main.innerHTML=`<div class="winner ${spread?'spread':''}"><div class="emoji">${opening?'⚪':spread?'🦠':'🛡️'}</div><div class="eyebrow">${opening?'统计外对局 · 第一轮':'游戏结束'}</div><h2>${opening?'开局淘汰':spread?'Spread 获胜':'Resistance 获胜'}</h2><p>${escapeHtml(state.winReason)}。第 ${state.round} 轮结束，共有 ${state.infected.length} 个公开感染和 ${state.seeds.length} 个隐藏种子。${opening?'本局不计入 Spread 或 Resistance 的胜率。':''}</p><button onclick="window.newGame()">再开一局</button></div><div class="actionrow"><button class="secondary" onclick="window.toggleFinalBoard()">查看 Spread 全图</button></div><div id="finalBoard"></div>`;renderSide();return
   }
@@ -996,7 +1023,7 @@ $('#newGameBtn').onclick=window.newGame;
 const lessons = [
   ['选择席位','1 位 Spread 对抗 3 位 Resistance。每个席位都能交给 AI。你可以先当 Spread，观察种子如何沿着路线扩散。'],
   ['连接港口','锚形标记只会出现在有外露边的三角格上。点 A 图一个港口，再点 B 图一个港口。用剩下的港口把 C 图也连进来，再点「完成拼接」。'],
-  ['埋下种子','Spread 开局放两颗种子。开局分别抽绿、黄、蓝卡，在第 3、6、9 轮生效。绿卡 S＋/R－，黄卡 S＋/R＋，蓝卡 S－/R＋。每张卡只检查一种地形。随后最多两次基础扩散，主动播种上限依次为 2、3、4、5 颗。'],
+  ['埋下种子','Spread 开局放两颗种子。九张牌按绿、黄、蓝分区洗牌盖在第 2–10 天。三名 Resistance 各选自己区间的一天翻牌，事件在选中的日期生效。绿卡 S＋/R－，黄卡 S＋/R＋，蓝卡 S－/R＋。每张卡只检查一种地形。随后最多两次基础扩散，主动播种上限依次为 2、3、4、5 颗。'],
   ['搜查自己的地图','叶形是隐藏种子，只有 Spread 看得见。星芒是公开感染。Resistance 选一个格子，花 1 点搜索种子，或花 2 点清除公开感染。每人基础 1 点个人行动，另有团队共用的 3 点。'],
   ['沟通与胜负','可以在语音中报出地图字母、格号和搜索结果，交流免费。从第 2 轮开始，先公布上一轮未清除种子的位置，再结算事件。24 格全部有种子或感染时 Spread 胜，全部清空或撑到第 10 轮结束 Resistance 胜。']
 ];

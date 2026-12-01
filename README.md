@@ -12,7 +12,7 @@ Use the player selectors at the top of the screen to set any of the four seats t
 
 ## Tabletop setup and turns
 
-Pass the device to reveal four shuffled role screens privately. Each Resistance player then draws a different island, reports its name, and flips one card from their color deck. The three colors fill the existing day 3, 6 and 9 slots. Green (day 3) gives S+/R−, yellow (day 6) S+/R+, and blue (day 9) S−/R+. Each color contains one card per terrain, giving 27 possible calendars. Each card evaluates the public infection snapshot after maturation. Selecting an eligible Resistance cell offers its card action. Footprints answers yes/no and never removes seeds. Quicksand and rainstorm may target an unknown opposite port without showing its coordinates. Spread privately links exactly two pairs of ports to connect all three islands and plants two hidden seeds on distinct cells.
+Pass the device to reveal four shuffled role screens privately. Each Resistance player then draws a different island, reports its name, and selects a face-down calendar slot. All nine cards are dealt once before any reveal. Resistance 1 chooses day 2–4 (green), Resistance 2 day 5–7 (yellow), and Resistance 3 day 8–10 (blue). Only the three selected cards trigger. Bots choose uniformly within their own window. Each card evaluates the public infection snapshot after maturation. Selecting an eligible Resistance cell offers its card action. Footprints answers yes/no and never removes seeds. Quicksand and rainstorm may target an unknown opposite port without showing its coordinates. Spread privately links exactly two pairs of ports to connect all three islands and plants two hidden seeds on distinct cells.
 
 On days 2–10, surviving seeds become public before weather resolves. The log records the island and Zone. Spread can sow from up to two different public sources, then chain manual seeds from adjacent infections or seeds. Manual limits are 2 on day 2, 3 on days 3–6, 4 on days 7–8 and 5 on days 9–10.
 
@@ -20,4 +20,4 @@ Resistance may communicate freely. Each round gives each player 1 personal AP an
 
 Run `node tests/smoke.mjs` for rule checks and `node tests/pace.mjs 1000 96` for reproducible full games using the in-game bots and random three-card calendars. First-round eliminations are reported separately.
 
-New games apply terrain weather fronts on days 6 and 9. See the [card ranges and per-calendar balance results](weather-balance.md) for resolution timing, reach through harbors, simulation seeds and outcomes.
+Terrain weather fronts follow the selected yellow and blue dates. See the [card ranges and historical fixed-date balance results](weather-balance.md) for resolution timing, reach through harbors, simulation seeds and outcomes.

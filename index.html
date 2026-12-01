@@ -172,15 +172,15 @@ const CARD_DECKS=[
  ['fog4','dust4','ice4'],['rain4','mirage4','tracks4'],['storm4','sand4','snow4']
 ];
 const CARD_RULES={
- fog4:['浓雾','plains','same',2,'向最多两个不同的相邻空平原格各播一颗。','noSearch','本轮不能搜索该格。'],
- dust4:['沙尘暴','desert','jump',1,'越过一个邻格，在距离恰好两格的空沙漠格播种。','expensive','搜索该格需 2 AP。'],
- ice4:['冰封','snow','immune',0,'该公开感染本轮不能被清除。','noSearch','本轮不能搜索该格。'],
- rain4:['雨季','plains','adjacent',1,'向一个相邻空格播种。','free','本轮可免费搜索自身一次。'],
- mirage4:['海市蜃楼','desert','island',1,'在同岛任意空沙漠格播种。','free','本轮可免费搜索自身一次。'],
- tracks4:['雪地足迹','snow','same',1,'向一个相邻空雪地格播种。','query','可询问自身及所有邻格是否有隐藏种子，只回答有或没有。'],
- storm4:['暴雨','plains','noBasic',0,'本轮不能作为基础相邻传播的感染源。','discount','可用 1 AP 清除一个相邻公开感染。'],
- sand4:['流沙','desert','noManual',0,'本轮不能作为主动播种起点。','pair','可用 1 AP 同时搜索自身及一个邻格。'],
- snow4:['暴风雪','snow','noBasic',0,'本轮不能作为基础相邻传播的感染源。','stopChain','本轮新进入该格的种子不能延伸主动播种链。']
+ fog4:['浓雾','plains','same',2,'每个公开感染平原格，可向最多 2 个不同的相邻空平原格各播种 1 颗。','expensive','每个未公开感染的平原格，本轮搜查该格需要 2 AP。'],
+ dust4:['沙尘暴','desert','jump',1,'每个公开感染沙漠格，可越过一个相邻格，在距离恰好 2 格的空沙漠格额外播种 1 颗。','noSearch','每个未公开感染的沙漠格，本轮不能被搜查。'],
+ ice4:['冰封','snow','immune',0,'每个公开感染雪地格，本轮不能被清除。','expensive','每个未公开感染的雪地格，本轮搜查该格需要 2 AP。'],
+ rain4:['雨季','plains','adjacent',1,'每个公开感染平原格，可向 1 个相邻空格额外播种 1 颗。','discount','每个未公开感染的平原格，可花 1 AP 清除 1 个相邻公开感染。'],
+ mirage4:['海市蜃楼','desert','island',1,'每个公开感染沙漠格，可在同一岛屿任意空沙漠格额外播种 1 颗。','free','每个未公开感染的沙漠格，本轮可免费搜查自身 1 次。'],
+ tracks4:['雪地足迹','snow','same',1,'每个公开感染雪地格，可向 1 个相邻空雪地格额外播种 1 颗。','freePair','每个未公开感染的雪地格，本轮可免费同时搜查自身与 1 个相邻格。'],
+ storm4:['暴雨','plains','noBasic',0,'每个公开感染平原格，本轮不能作为基础相邻传播的感染源。','freeClear','每个未公开感染的平原格，本轮可免费清除 1 个相邻公开感染。'],
+ sand4:['流沙','desert','noManual',0,'每个公开感染沙漠格，本轮不能作为主动播种的起点。','pair','每个未公开感染的沙漠格，可花 1 AP 同时搜查自身与 1 个相邻格。'],
+ snow4:['暴风雪','snow','noAny',0,'每个公开感染雪地格，本轮不能作为任何播种的起点。','freeClear','每个未公开感染的雪地格，本轮可免费清除 1 个相邻公开感染。']
 };
 for(const [key,[name,terrain,kind,quota,sText,rKind,rText]] of Object.entries(CARD_RULES)){
  const color=CARD_DECKS.findIndex(deck=>deck.includes(key));
@@ -196,8 +196,8 @@ function cardEffect(key,side){
 function v4Kind(side){return activeEvent()?.[side]?.kind}
 function cardAction(id,kind){return v4Kind('resistance')===kind&&eventSide(id,'resistance')&&!state.eventUsedResistance.includes(id)}
 function manualSource(id){
- if(v4Kind('spread')==='noManual'&&eventSide(id,'spread'))return false;
- return !(v4Kind('resistance')==='stopChain'&&eventSide(id,'resistance')&&state.seeds.some(s=>s.id===id&&s.planted===state.round));
+ if(['noManual','noAny'].includes(v4Kind('spread'))&&eventSide(id,'spread'))return false;
+ return true;
 }
 
 const TERRAIN_EFFECTS={
@@ -336,7 +336,7 @@ function spreadNeighbors(id){
  if(activeWeatherLock('source',id)||activeWeatherLock('sow',id))return [];
  return neighbors(id).filter(n=>!protectedTerrainTarget(n)&&!(linkedExit(id)?.includes(n)&&(blockedHarbor(id)||blockedHarbor(n))));
 }
-function canSourceSpread(id){return !activeWeatherLock('source',id)&&!activeWeatherLock('sow',id)}
+function canSourceSpread(id){return !activeWeatherLock('source',id)&&!activeWeatherLock('sow',id)&&!(v4Kind('spread')==='noAny'&&eventSide(id,'spread'))}
 function eventSeedQuota(){return weatherEffect('spread')?.quota||0}
 function prepareEventSeeds(){
  state.eventCharges={};state.eventFrontier={};
@@ -718,36 +718,31 @@ function availableAP(m=state.activeMap){return (state.ap[m]||0)+(state.sharedPoo
 function spend(n){const personal=Math.min(state.ap[state.activeMap]||0,n);state.ap[state.activeMap]-=personal;state.sharedPool=Math.max(0,(state.sharedPool||0)-(n-personal))}
 function eventOptions(id){
  if(id===null||Math.floor(id/8)!==state.activeMap)return [];
- if(cardAction(id,'query'))return [{kind:'query',target:id,label:'询问周围 · 免费'}];
- const pair=cardAction(id,'pair'),discount=cardAction(id,'discount');
- if(!pair&&!discount)return [];
- const targets=localNeighbors(id).filter(n=>pair||state.infected.includes(n));
- if(state.maps[state.activeMap].ports.includes(id%8))targets.push(-1);
- return targets.map(n=>({kind:pair?'pair':'discount',target:n,label:(pair?'同时搜索':'清除')+' · '+(n<0?'尝试港口对岸':cellLabel(n))+' · 1 AP'}));
+ const kind=['freeClear','freePair','discount','pair'].find(k=>cardAction(id,k));
+ if(!kind)return [];
+ const targets=localNeighbors(id).filter(n=>!['freeClear','discount'].includes(kind)||state.infected.includes(n));
+ if(kind==='pair'&&state.maps[state.activeMap].ports.includes(id%8))targets.push(-1);
+ const free=['freeClear','freePair'].includes(kind);
+ return targets.map(n=>({kind,target:n,label:(kind==='freeClear'?'免费清除':kind==='discount'?'低价清除':'同时搜查')+' · '+(n<0?'尝试港口对岸':cellLabel(n))+' · '+(free?'免费':'1 AP')}));
 }
 function useCardAction(id,target){
  if(state.phase!=='resistance')return;
  const opt=eventOptions(id).find(o=>o.target===target);
- if(!opt||availableAP()<(opt.kind==='query'?0:1))return;
+ if(!opt)return;
+ const cost=['freeClear','freePair'].includes(opt.kind)?0:1;
+ if(availableAP()<cost)return;
  state.eventUsedResistance.push(id);
  const other=target===-1?linkedExit(id)?.find(n=>n!==id):target;
- if(opt.kind==='query'){
-  const area=new Set([id,...neighbors(id)]);
-  const found=state.seeds.some(s=>area.has(s.id));
-  state.notice='雪地足迹：'+(found?'有':'没有')+'隐藏种子。';
-  if(!found)state.aiEmpty=[...new Set([...state.aiEmpty,id,...localNeighbors(id)])];
+ spend(cost);
+ if(['freeClear','discount'].includes(opt.kind)){
+  const hit=state.infected.includes(other);
+  if(hit){state.infected=state.infected.filter(n=>n!==other);if(cost>0)state.nextApBonus[state.activeMap]++}
+  state.notice=hit?'已清除公开感染。':'未清除。';
  }else{
-  spend(1);
-  if(opt.kind==='discount'){
-   const hit=state.infected.includes(other);
-   if(hit){state.infected=state.infected.filter(n=>n!==other);state.nextApBonus[state.activeMap]++}
-   state.notice=hit?'已清除公开感染。':'未清除。';
-  }else{
-   const area=new Set([id,other]),found=state.seeds.some(s=>area.has(s.id));
-   state.seeds=state.seeds.filter(s=>!area.has(s.id));
-   state.aiEmpty=[...new Set([...state.aiEmpty,id,...(target>=0?[target]:[])])];
-   state.notice=found?'找到并清除了隐藏种子。':'未找到隐藏种子。';
-  }
+  const area=new Set([id,other]),found=state.seeds.some(s=>area.has(s.id));
+  state.seeds=state.seeds.filter(s=>!area.has(s.id));
+  state.aiEmpty=[...new Set([...state.aiEmpty,id,...(target>=0?[target]:[])])];
+  state.notice=found?'找到并清除了隐藏种子。':'未找到隐藏种子。';
  }
  log(owners[state.activeMap]+' · '+activeEvent().name+'：'+state.notice);
  if(wonByCleanup())return;
@@ -824,8 +819,8 @@ function aiResistance(){
  const m=state.activeMap;let steps=0;
  while(steps++<CELLS_PER_MAP*2){
   const infected=state.infected.filter(id=>Math.floor(id/CELLS_PER_MAP)===m);
-  const actions=(state.eventOwnership?.resistance||[]).flatMap(id=>eventOptions(id).filter(o=>o.target>=0&&(o.kind==='query'||availableAP(m)>=1)).map(o=>({...o,id})));
-  const bonus=actions.find(o=>o.kind==='discount')||actions.find(o=>o.kind==='query')||actions.find(o=>o.kind==='pair'&&!state.aiEmpty.includes(o.target));
+  const actions=(state.eventOwnership?.resistance||[]).flatMap(id=>eventOptions(id).filter(o=>o.target>=0&&(['freeClear','freePair'].includes(o.kind)||availableAP(m)>=1)).map(o=>({...o,id})));
+  const bonus=actions.find(o=>o.kind==='freeClear')||actions.find(o=>o.kind==='freePair'&&!state.aiEmpty.includes(o.target))||actions.find(o=>o.kind==='discount')||actions.find(o=>o.kind==='pair'&&!state.aiEmpty.includes(o.target));
   if(bonus){useCardAction(bonus.id,bonus.target);if(state.phase==='finished')return;continue}
   const affordable=infected.filter(id=>clearAllowed(id)&&availableAP(m)>=clearCost(id));
   if(affordable.length){

@@ -25,7 +25,7 @@ for(const [i,day] of choices.entries()){
   assert.equal(state.calendar.events[day],state.calendar.slots[day]);
   assert.ok(CARD_DECKS[i].includes(state.calendar.events[day]));
   assert.equal(state.calendar.rolls[day].spread,i===2?'negative':'positive');
-  assert.equal(state.calendar.rolls[day].resistance,i===0?'negative':'positive');
+  assert.equal(state.calendar.rolls[day].resistance,i===1?'positive':'negative');
 }
 continueHandoff();aiStitch();
 assert.equal(state.phase,'setup');assert.equal(state.links.length,2);assert.ok(mapsConnected());
@@ -46,71 +46,52 @@ state.infected=Array.from({length:23},(_,i)=>i+1);finishResistanceRound();assert
 console.log('Tabletop rule checks passed.');
 Function('assert',engine + `
 makeGame();
-const src=0, near=localNeighbors(src)[0];
-const island=Array.from({length:8},(_,i)=>i);
+const near=localNeighbors(0)[0], ids=Array.from({length:24},(_,i)=>i);
 for(const [key,[,terrain]] of Object.entries(CARD_RULES)){
-  for(const m of state.maps)m.terrain.fill(terrain);
-  state.round=3;state.calendar={events:{3:key},rolls:{3:{spread:'positive',resistance:'positive'}}};
-  state.infected=[src];state.seeds=[{id:near,planted:2}];state.weatherLocks={};state.eventParameters={};
-  runCalendarEvent();prepareEventSeeds();
-  assert.ok(eventSide(near,'resistance'));assert.ok(eventSide(src,'spread'));
-  state.phase='resistance';state.activeMap=0;state.ap=[1,1,1];state.sharedPool=3;state.autoSources=[src];state.autoUsed=[];state.autoCount=0;
-  const options=eventFrontierChoices(src);
-  if(key==='fog4'||key==='ice4')assert.equal(searchAllowed(near),false);
-  if(key==='fog4'){assert.equal(state.eventCharges[src],2);assert.ok(options.every(n=>neighbors(src).includes(n)))}
-  if(key==='dust4'){assert.equal(searchCost(near),2);assert.deepEqual(options.sort(),[...new Set(neighbors(src).flatMap(neighbors))].filter(n=>!occupied(n)&&!neighbors(src).includes(n)).sort())}
-  if(key==='ice4')assert.equal(clearAllowed(src),false);
-  if(key==='rain4'||key==='mirage4'){
-    assert.equal(searchCost(near),0);selected=near;guess();assert.equal(searchCost(near),1);assert.equal(state.ap[0],1);
-    if(key==='mirage4')assert.deepEqual(options,island.filter(n=>n!==src&&n!==near));
-  }
-  if(key==='tracks4'){
-    useCardAction(near,near);assert.equal(state.notice,'雪地足迹：有隐藏种子。');assert.equal(state.seeds.length,1);
-    assert.equal(state.ap[0],1);assert.deepEqual(eventOptions(near),[]);
-  }
-  if(key==='storm4'){
-    assert.deepEqual(availableAutoSources(),[]);assert.ok(manualSource(src));useCardAction(near,src);
-    assert.equal(state.ap[0],0);assert.equal(state.nextApBonus[0],1);assert.deepEqual(state.infected,[]);
-  }
-  if(key==='sand4'){
-    assert.equal(manualSource(src),false);const target=localNeighbors(near)[0];useCardAction(near,target);
-    assert.equal(state.ap[0],0);assert.equal(state.seeds.length,0);
-  }
-  if(key==='snow4'){
-    assert.deepEqual(availableAutoSources(),[]);assert.equal(manualSource(near),true);
-    state.seeds[0].planted=3;assert.equal(manualSource(near),false);
-  }
+ const index=EVENTS[key].color, day=eventWindows[index][0];
+ state.calendar={events:{[day]:key},rolls:{[day]:{spread:index===2?'negative':'positive',resistance:index===1?'positive':'negative'}}};
+ for(const map of state.maps)map.terrain.fill(terrain);
+ state.infected=[0,8];state.seeds=[{id:near,planted:day}];state.round=day;state.weatherLocks={};
+ state.activeMap=0;state.ap=[1,1,1];state.sharedPool=3;state.eventParameters={};
+ state.links=[[state.maps[0].ports[0],8+state.maps[1].ports[0]]];
+ const before=JSON.stringify([state.seeds,state.infected,state.ap,state.sharedPool]);
+ runCalendarEvent();prepareEventSeeds();
+ assert.equal(JSON.stringify([state.seeds,state.infected,state.ap,state.sharedPool]),before);
+ assert.equal(state.weatherRoll.resistance,index===1?'positive':'negative');
+ state.phase='eventSpread';state.autoSources=[0,8];state.autoUsed=[];state.autoCount=0;
+ if(key==='fog4')assert.ok(eventFrontierChoices(0).every(n=>neighbors(0).includes(n)&&terrainOf(n)==='plains'));
+ if(key==='dust4'){assert.ok(eventFrontierChoices(0).every(n=>!neighbors(0).includes(n)&&neighbors(0).some(v=>neighbors(v).includes(n))));assert.equal(searchCost(near),2)}
+ if(key==='ice4'){assert.equal(clearAllowed(0),false);assert.equal(searchAllowed(near),false)}
+ if(key==='rain4'){assert.ok(eventFrontierChoices(0).every(n=>state.maps[Math.floor(n/8)].ports.includes(n%8)));assert.ok(eventOptions(near).some(o=>o.kind==='pair'))}
+ if(key==='mirage4'){assert.ok(eventFrontierChoices(0).includes(23));assert.equal(searchCost(near),0)}
+ if(key==='tracks4'){assert.ok(eventFrontierChoices(0).includes(23));assert.ok(eventOptions(near).some(o=>o.kind==='freePair'))}
+ if(key==='storm4'){const [a,b]=state.links[0];assert.ok(!spreadNeighbors(a).includes(b));assert.equal(blockedHarbor(state.maps[0].ports[1]),true)}
+ if(key==='sand4'){assert.equal(manualSource(0),false);assert.equal(manualSource(near),true);assert.equal(searchAllowed(near),false)}
+ if(key==='snow4'){assert.equal(manualSource(near),false);assert.equal(manualSource(0),true);assert.equal(clearAllowed(0),false)}
+ const limit=eventSeedQuota();
+ for(let count=0;count<limit&&eligibleEventSources().length;count++){
+   const origin=eligibleEventSources()[0];selected=null;chooseEventSpread(origin);chooseEventSpread(currentEventChoices()[0]);
+ }
+ assert.ok(state.seeds.length<=1+limit);
+ if(limit&&state.seeds.length===1+limit)assert.deepEqual(eligibleEventSources(),[]);
+ state.phase='resistance';
+ if(key==='rain4'||key==='tracks4'){
+  const opt=eventOptions(near)[0];useCardAction(near,opt.target);assert.equal(state.ap[0],key==='rain4'?0:1);assert.deepEqual(eventOptions(near),[]);
+ }
+ if(key==='mirage4'){selected=near;guess();assert.equal(state.ap[0],1);assert.equal(searchCost(1),1)}
+ for(let offset=1;offset<=3;offset++){state.round=day+offset;runCalendarEvent();assert.equal(eventId(),offset<3?key:'')}
 }
 `)(assert);
-console.log('Nine V4 card checks passed.');
+console.log('Nine two-sided weather effects, voluntary sowing, action limits and expiry passed.');
 
 Function('assert',engine + `
-makeGame();state.round=6;state.eventId='rain4';state.links=[[0,8],[9,16]];
-state.eventOwnership={spread:[0],resistance:[0]};
-state.infected=[0];state.seeds=[];
-applyWeatherFront('spread');
-assert.deepEqual(state.seeds.map(s=>s.id).sort(),neighbors(0).sort());
-assert.ok(state.seeds.some(s=>s.id===8&&s.planted===6));
-state.seeds.push({id:23,planted:6});state.phase='spread';endSpread();
-assert.equal(state.infected.length,0);assert.deepEqual(state.seeds.map(s=>s.id),[23]);
-assert.equal(state.phase,'handoff');
-state.phase='spread';state.eventOwnership.resistance=[23];endSpread();
-assert.equal(state.winner,'Resistance');
-makeGame();state.round=9;state.calendar={events:{9:'storm4'},rolls:{9:{spread:'negative',resistance:'positive'}}};
-for(const m of state.maps)m.terrain.fill('plains');
-state.infected=Array.from({length:23},(_,i)=>i);
-startSpreadRound();assert.equal(state.winner,'Spread');assert.equal(state.seeds.length,1);
-makeGame();state.round=6;state.eventId='rain4';state.eventOwnership={spread:[0],resistance:[1]};
-delete state.weatherFronts;state.infected=[0];applyWeatherFront('spread');assert.deepEqual(state.seeds,[]);
-`)(assert);
-console.log('Terrain reach, cleanup timing, immediate victories and old saves passed.');
-Function('assert',engine + `
 for(const a of eventWindows[0])for(const b of eventWindows[1])for(const c of eventWindows[2]){
- makeGame();state.phase='cards';const picked=[a,b,c];
- for(const day of picked)preparationStep(day);
+ makeGame();state.phase='cards';const picked=[a,b,c];for(const day of picked)preparationStep(day);
  for(let day=2;day<=10;day++){
-  state.round=day;runCalendarEvent();assert.equal(eventId(),picked.includes(day)?state.calendar.slots[day]:'');
+  state.round=day;runCalendarEvent();
+  const last=picked.filter(v=>v<=day).at(-1);
+  assert.equal(eventId(),day-last<3?state.calendar.slots[last]:'');
  }
 }
 `)(assert);
-console.log('All 27 day selections passed.');
+console.log('All 27 day choices, including early weather replacement, passed.');

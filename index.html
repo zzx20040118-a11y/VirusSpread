@@ -370,6 +370,37 @@ function finishEventSpread(){
  if(fullCoverage()){endGame('Spread','全部 24 个区域都已感染或有隐藏种子');return}
  beginAutoSpread();
 }
+const WEATHER_REACH = {
+ rain4:[1,2], mirage4:[1,2], tracks4:[2,2],
+ storm4:[3,8], sand4:[3,8], snow4:[5,8]
+};
+function frontDescription(key){
+ const reach=state?.weatherFronts&&WEATHER_REACH[key];
+ if(!reach)return '';
+ return '<small>天气范围（经过相连港口）：事件开始时，从对应地形的公开感染格向 '+reach[0]+' 步内空格播种。Spread 行动结束时，从原先未公开感染的对应地形格向 '+reach[1]+' 步内清除全部种子与感染。重叠区域只结算一次；中途占满全图仍立即获胜。</small>';
+}
+function applyWeatherFront(side){
+ const reach=state.weatherFronts&&WEATHER_REACH[eventId()];
+ if(!reach||state.round!==eventDays[activeEvent().color])return;
+ const steps=reach[side==='spread'?0:1];
+ const area=new Set(state.eventOwnership[side]);
+ let frontier=[...area];
+ for(let i=0;i<steps&&frontier.length;i++){
+  const next=[];
+  for(const id of frontier)for(const n of neighbors(id)){
+   if(area.has(n))continue;
+   area.add(n);next.push(n);
+  }
+  frontier=next;
+ }
+ if(side==='spread'){
+  for(const id of area)if(!occupied(id))addSeed({id,planted:state.round,matureAfter:state.round});
+ }else{
+  state.infected=state.infected.filter(id=>!area.has(id));
+  state.seeds=state.seeds.filter(seed=>!area.has(seed.id));
+ }
+ log(side==='spread'?'天气播种已结算。':'天气净化已结算。');
+}
 function runCalendarEvent(){
  state.eventId=state.calendar.events[state.round]||'';
  state.eventOwnership={spread:[],resistance:[]};
@@ -383,6 +414,7 @@ function runCalendarEvent(){
  state.weatherRoll={...state.calendar.rolls[state.round]};
  const se=weatherEffect('spread'),re=weatherEffect('resistance');
  if(ev.spread){
+  applyWeatherFront('spread');
   if(se.kind==='immune')for(const id of state.eventOwnership.spread)addWeatherLock('clear',id,1);
   if(re.kind==='noSearch')for(const id of state.eventOwnership.resistance)addWeatherLock('search',id,1);
   return;
@@ -423,7 +455,7 @@ function eventCard(){
  return '<div class="event-card"><span class="event-symbol">'+TERRAIN[e.terrain].icon+'</span><div><b>第 '+state.round+' 轮 · '+e.name+'</b>'+
   '<div class="event-duo"><div class="event-side '+(sv?'pos':'neg')+'"><strong>Spread '+(sv?'＋':'－')+' · '+se.name+'</strong><small>'+describeEventEffect(se)+'</small></div>'+
   '<div class="event-side '+(rv?'pos':'neg')+'"><strong>Resistance '+(rv?'＋':'－')+' · '+re.name+'</strong><small>'+describeEventEffect(re)+'</small></div></div>'+
-  '<small>'+note+'。按事件触发时的状态判定，隐藏种子不暴露。</small></div></div>';
+  frontDescription(eventId())+'<small>'+note+'。按事件触发时的状态判定，隐藏种子不暴露。</small></div></div>';
 }
 function calendarCard(){
  const c=state.calendar;
@@ -438,7 +470,7 @@ function calendarCard(){
   const s=cardEffect(key,'spread')||eventEffectFor(ev.terrain,'spread',roll.spread),res=cardEffect(key,'resistance')||eventEffectFor(ev.terrain,'resistance',roll.resistance);
   return '<div class="calendar-detail"><strong>第'+r+'轮 · '+TERRAIN[ev.terrain].icon+' '+ev.name+'</strong>'+
    '<small>Spread '+(roll.spread==='positive'?'＋':'－')+' '+s.name+' · '+describeEventEffect(s)+'</small>'+
-   '<small>Resistance '+(roll.resistance==='positive'?'＋':'－')+' '+res.name+' · '+describeEventEffect(res)+'</small></div>';
+   '<small>Resistance '+(roll.resistance==='positive'?'＋':'－')+' '+res.name+' · '+describeEventEffect(res)+'</small>'+frontDescription(key)+'</div>';
  }).join('');
  return '<div class="calendar-block"><strong>☷ 本局日历 · '+c.name+'</strong><small>开局已经确定全部正负效果，本局不会再随机</small><div class="calendar-track">'+days+'</div><div class="calendar-details">'+details+'</div></div>';
 }
@@ -545,7 +577,7 @@ function makeGame(ai=aiSetup){
   const tiles=shuffled(layoutPool).slice(0,3).map(compactLayout);
   const calendar={name:'本局三色日历',events:{},rolls:{}};
   const eventParameters={...eventTuningDraft};
-  state={calendar,eventParameters,terrainWeatherVersion:3,openingElimination:false,eventId:'',eventFreeUsed:0,eventOwnership:{spread:[],resistance:[]},eventUsedResistance:[],eventCharges:{},eventFrontier:{},weatherRoll:null,weatherLocks:{},weatherCleanseTargets:[],coastalVersion:1,round:1,phase:'screens',screens:randomScreens(),setupIndex:0,showScreen:false,nextPhase:'',nextRole:'',ai:{spread:!!ai.spread,resistance:[...ai.resistance]},aiEmpty:[],maps:tiles.map(t=>({name:t.name,coords:t.coords,ports:t.ports,terrain:Array.from({length:CELLS_PER_MAP},()=>['plains','desert','snow'][rand(3)]),color:t.color,coast:t.coast})),positions:[{x:20,y:80},{x:395,y:250},{x:770,y:80}],links:[],stitchPairIndex:0,stitchNotice:'',seeds:[],setupSeedIds:[],autoSources:[],autoIndex:0,autoUsed:[],autoCount:0,autoExtraCount:0,autoExtraUsed:[],nextApBonus:[0,0,0],infected:[],meter:1,ap:[0,0,0],sharedPool:0,activeMap:0,spreadLeft:0,selected:null,mode:'',winner:'',winReason:'',log:['新游戏开始。Spread 先把三个地图的出海口两两连接。']};
+  state={calendar,eventParameters,terrainWeatherVersion:3,weatherFronts:true,openingElimination:false,eventId:'',eventFreeUsed:0,eventOwnership:{spread:[],resistance:[]},eventUsedResistance:[],eventCharges:{},eventFrontier:{},weatherRoll:null,weatherLocks:{},weatherCleanseTargets:[],coastalVersion:1,round:1,phase:'screens',screens:randomScreens(),setupIndex:0,showScreen:false,nextPhase:'',nextRole:'',ai:{spread:!!ai.spread,resistance:[...ai.resistance]},aiEmpty:[],maps:tiles.map(t=>({name:t.name,coords:t.coords,ports:t.ports,terrain:Array.from({length:CELLS_PER_MAP},()=>['plains','desert','snow'][rand(3)]),color:t.color,coast:t.coast})),positions:[{x:20,y:80},{x:395,y:250},{x:770,y:80}],links:[],stitchPairIndex:0,stitchNotice:'',seeds:[],setupSeedIds:[],autoSources:[],autoIndex:0,autoUsed:[],autoCount:0,autoExtraCount:0,autoExtraUsed:[],nextApBonus:[0,0,0],infected:[],meter:1,ap:[0,0,0],sharedPool:0,activeMap:0,spreadLeft:0,selected:null,mode:'',winner:'',winReason:'',log:['新游戏开始。Spread 先把三个地图的出海口两两连接。']};
   selected=null;actionMode='';persist();render();
 }
 function persist(){try{if(state)localStorage.setItem('spreadResistanceSaveV26',JSON.stringify(state));else localStorage.removeItem('spreadResistanceSaveV26')}catch(e){}}
@@ -675,7 +707,14 @@ function placeSpreadSeed(id){
   state.notice='';addSeed({id,planted:state.round,matureAfter:state.round});state.spreadLeft--;log('Spread 主动放置种子：'+cellLabel(id));selected=null;if(fullCoverage()){endGame('Spread','全部 24 个区域都已感染或有隐藏种子');return}
   if(state.spreadLeft===0||legalSeedCells().length===0)endSpread();else{persist();render()}
 }
-function endSpread(){if(state.phase!=='spread')return;beginResistanceRound()}
+function endSpread(){
+ if(state.phase!=='spread')return;
+ if(state.weatherFronts&&WEATHER_REACH[eventId()]){
+  applyWeatherFront('resistance');
+  if(wonByCleanup())return;
+ }
+ beginResistanceRound();
+}
 function showMapTurn(m){state.activeMap=m;state.phase='resistance';selected=null;actionMode='';log(`${owners[m]} 行动开始（个人行动 ${state.ap[m]} 次，团队共享剩余 ${state.sharedPool} 次）。`);persist();render()}
 function chooseCell(id){
   if(state.phase==='stitch'){choosePort(id);return}

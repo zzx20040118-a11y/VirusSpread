@@ -19,3 +19,5 @@ On days 2–10, surviving seeds become public before weather resolves. The log r
 Resistance may communicate freely. Each round gives each player 1 personal AP and the team 3 shared AP. Search costs 1 and clear costs 2 before weather effects. Each successful clear grants its player +1 personal AP next round. Spread wins immediately at 24 occupied cells, counting seeds and infections. Resistance wins immediately on complete cleanup or by holding at least one unoccupied cell through day 10.
 
 Run `node tests/smoke.mjs` for rule checks and `node tests/pace.mjs 1000 96` for reproducible full games using the in-game bots and random three-card calendars. First-round eliminations are reported separately.
+
+New games apply terrain weather fronts on days 6 and 9. See the [card ranges and per-calendar balance results](weather-balance.md) for resolution timing, reach through harbors, simulation seeds and outcomes.

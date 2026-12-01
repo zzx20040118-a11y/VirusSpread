@@ -76,3 +76,24 @@ for(const [key,[,terrain]] of Object.entries(CARD_RULES)){
 }
 `)(assert);
 console.log('Nine V4 card checks passed.');
+
+Function('assert',engine + `
+makeGame();state.round=6;state.eventId='rain4';state.links=[[0,8],[9,16]];
+state.eventOwnership={spread:[0],resistance:[0]};
+state.infected=[0];state.seeds=[];
+applyWeatherFront('spread');
+assert.deepEqual(state.seeds.map(s=>s.id).sort(),neighbors(0).sort());
+assert.ok(state.seeds.some(s=>s.id===8&&s.planted===6));
+state.seeds.push({id:23,planted:6});state.phase='spread';endSpread();
+assert.equal(state.infected.length,0);assert.deepEqual(state.seeds.map(s=>s.id),[23]);
+assert.equal(state.phase,'handoff');
+state.phase='spread';state.eventOwnership.resistance=[23];endSpread();
+assert.equal(state.winner,'Resistance');
+makeGame();state.round=9;state.calendar={events:{9:'storm4'},rolls:{9:{spread:'negative',resistance:'positive'}}};
+for(const m of state.maps)m.terrain.fill('plains');
+state.infected=Array.from({length:23},(_,i)=>i);
+startSpreadRound();assert.equal(state.winner,'Spread');assert.equal(state.seeds.length,1);
+makeGame();state.round=6;state.eventId='rain4';state.eventOwnership={spread:[0],resistance:[1]};
+delete state.weatherFronts;state.infected=[0];applyWeatherFront('spread');assert.deepEqual(state.seeds,[]);
+`)(assert);
+console.log('Terrain reach, cleanup timing, immediate victories and old saves passed.');

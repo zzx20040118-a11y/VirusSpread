@@ -17,10 +17,11 @@ for(let i=0;i<total;i++){
   if(state.phase!=='finished'||state.round>10)throw Error('Unfinished game '+i);
   const key=Object.values(state.calendar.events).join('/');
   for(const name of [key,'TOTAL']){
-    const row=groups[name]??={opening:0,spread:0,cleanup:0,timeout:0,roundSum:0,middle:0};
+    const row=groups[name]??={opening:0,spread:0,cleanup:0,timeout:0,roundSum:0,middle:0,resistanceDay10:0};
     if(state.openingElimination){row.opening++;continue}
     row[state.winner==='Spread'?'spread':state.winReason.includes('撑过')?'timeout':'cleanup']++;
     row.roundSum+=state.round;
+    if(state.winner==='Resistance'&&state.round===10)row.resistanceDay10++;
     if(state.round>=6&&state.round<=9)row.middle++;
   }
 }

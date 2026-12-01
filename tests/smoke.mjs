@@ -45,53 +45,58 @@ state.infected=Array.from({length:23},(_,i)=>i+1);finishResistanceRound();assert
 `)(assert);
 console.log('Tabletop rule checks passed.');
 Function('assert',engine + `
-makeGame();
-const near=localNeighbors(0)[0], ids=Array.from({length:24},(_,i)=>i);
 for(const [key,[,terrain]] of Object.entries(CARD_RULES)){
- const index=EVENTS[key].color, day=eventWindows[index][0];
- state.calendar={events:{[day]:key},rolls:{[day]:{spread:index===2?'negative':'positive',resistance:index===1?'positive':'negative'}}};
+ makeGame();
+ const day=eventWindows[EVENTS[key].color][0], port=state.maps[0].ports[0], neighbor=localNeighbors(port)[0];
+ const openPort=state.maps[0].ports[1], across=mapId(1,state.maps[1].ports[0]);
+ state.links=[[port,across]];
+ state.round=day;state.calendar={events:{[day]:key},rolls:{[day]:{spread:EVENTS[key].color===2?'negative':'positive',resistance:EVENTS[key].color===1?'positive':'negative'}}};
  for(const map of state.maps)map.terrain.fill(terrain);
- state.infected=[0,8];state.seeds=[{id:near,planted:day}];state.round=day;state.weatherLocks={};
- state.activeMap=0;state.ap=[1,1,1];state.sharedPool=3;state.eventParameters={};
- state.links=[[state.maps[0].ports[0],8+state.maps[1].ports[0]]];
+ state.maps[2].terrain.fill(terrain==='plains'?'snow':'plains');
+ state.infected=[port,across,16];state.seeds=[{id:openPort,planted:day}];
  const before=JSON.stringify([state.seeds,state.infected,state.ap,state.sharedPool]);
  runCalendarEvent();prepareEventSeeds();
  assert.equal(JSON.stringify([state.seeds,state.infected,state.ap,state.sharedPool]),before);
- assert.equal(state.weatherRoll.resistance,index===1?'positive':'negative');
- state.phase='eventSpread';state.autoSources=[0,8];state.autoUsed=[];state.autoCount=0;
- if(key==='fog4')assert.ok(eventFrontierChoices(0).every(n=>neighbors(0).includes(n)&&terrainOf(n)==='plains'));
- if(key==='dust4'){assert.ok(eventFrontierChoices(0).every(n=>!neighbors(0).includes(n)&&neighbors(0).some(v=>neighbors(v).includes(n))));assert.equal(searchCost(near),2)}
- if(key==='ice4'){assert.equal(clearAllowed(0),false);assert.equal(searchAllowed(near),false)}
- if(key==='rain4'){assert.ok(eventFrontierChoices(0).every(n=>state.maps[Math.floor(n/8)].ports.includes(n%8)));assert.ok(eventOptions(near).some(o=>o.kind==='pair'))}
- if(key==='mirage4'){assert.ok(eventFrontierChoices(0).includes(23));assert.equal(searchCost(near),0)}
- if(key==='tracks4'){assert.ok(eventFrontierChoices(0).includes(23));assert.ok(eventOptions(near).some(o=>o.kind==='freePair'))}
- if(key==='storm4'){const [a,b]=state.links[0];assert.ok(!spreadNeighbors(a).includes(b));assert.equal(blockedHarbor(state.maps[0].ports[1]),true)}
- if(key==='sand4'){assert.equal(manualSource(0),false);assert.equal(manualSource(near),true);assert.equal(searchAllowed(near),false)}
- if(key==='snow4'){assert.equal(manualSource(near),false);assert.equal(manualSource(0),true);assert.equal(clearAllowed(0),false)}
- const limit=eventSeedQuota();
- for(let count=0;count<limit&&eligibleEventSources().length;count++){
-   const origin=eligibleEventSources()[0];selected=null;chooseEventSpread(origin);chooseEventSpread(currentEventChoices()[0]);
+ assert.deepEqual(state.eventOwnership.spread,[port,across].sort((a,b)=>a-b));
+ assert.ok(eventSide(openPort,'resistance'));assert.ok(!eventSide(16,'spread'));assert.ok(!eventSide(port,'resistance'));
+ if(eventSeedQuota()){
+  assert.deepEqual(Object.keys(state.eventCharges).map(Number),[port,across]);
+  const choices=eventFrontierChoices(port);
+  if(key==='fog4')assert.ok(choices.every(n=>neighbors(port).includes(n)));
+  if(key==='dust4')assert.ok(choices.every(n=>!neighbors(port).includes(n)&&neighbors(port).some(m=>neighbors(m).includes(n))));
+  if(key==='ice4')assert.ok(choices.every(n=>n<8&&terrainOf(n)==='snow'));
+  if(key==='rain4')assert.ok(choices.every(n=>state.maps[Math.floor(n/8)].ports.includes(n%8)));
+  if(key==='mirage4')assert.ok(choices.every(n=>n<8));
+  if(key==='tracks4')assert.ok(choices.every(n=>!state.maps[Math.floor(n/8)].ports.includes(n%8)));
+  if(choices.length){state.phase='eventSpread';selected=null;chooseEventSpread(port);chooseEventSpread(choices[0]);assert.equal(state.eventCharges[port],0);assert.equal(state.eventCharges[across],1)}
  }
- assert.ok(state.seeds.length<=1+limit);
- if(limit&&state.seeds.length===1+limit)assert.deepEqual(eligibleEventSources(),[]);
- state.phase='resistance';
- if(key==='rain4'||key==='tracks4'){
-  const opt=eventOptions(near)[0];useCardAction(near,opt.target);assert.equal(state.ap[0],key==='rain4'?0:1);assert.deepEqual(eventOptions(near),[]);
+ if(key==='storm4'){assert.deepEqual(spreadNeighbors(port),[]);assert.equal(searchAllowed(openPort),false)}
+ if(key==='sand4'){assert.equal(manualSource(port),false);assert.equal(manualSource(openPort),true)}
+ if(key==='snow4'){assert.ok(!spreadNeighbors(port).includes(across));assert.equal(blockedHarbor(openPort),false)}
+ if(['ice4','fog4','sand4','snow4'].includes(key))assert.equal(searchAllowed(openPort),false);
+ if(key==='dust4')assert.equal(searchCost(openPort),2);
+ if(EVENTS[key].color===1){
+  assert.deepEqual(state.relief,state.eventOwnership.resistance);
+  state.phase='resistance';state.activeMap=0;state.ap=[1,1,1];state.sharedPool=3;
+  const id=openPort,zone=id%8,saved=state.seeds.length;
+  assert.match(actionButtons(id),/registerPatrol/);registerPatrol(id);assert.equal(state.patrol[zone],day+1);
+  assert.equal(state.eventUsedResistance.length,1);registerPatrol(id);assert.equal(state.eventUsedResistance.length,1);
+  patrol(id);assert.equal(state.seeds.length,saved);
+  const oldSites=[...state.relief];state.round++;state.calendar.events[state.round]='sand4';state.calendar.rolls[state.round]={spread:'negative',resistance:'negative'};
+  runCalendarEvent();assert.deepEqual(state.relief,oldSites);assert.ok(actionButtons(id).includes('weatherPatrol'));
+  state=JSON.parse(JSON.stringify(state));patrol(id);assert.ok(!occupied(id));assert.deepEqual(state.ap,[1,1,1]);assert.equal(state.sharedPool,3);
+  assert.ok(!actionButtons(id).includes('weatherPatrol'));state.activeMap=1;assert.ok(actionButtons(id+8).includes('weatherPatrol'));
  }
- if(key==='mirage4'){selected=near;guess();assert.equal(state.ap[0],1);assert.equal(searchCost(1),1)}
- for(let offset=1;offset<=3;offset++){state.round=day+offset;runCalendarEvent();assert.equal(eventId(),offset<3?key:'')}
 }
 `)(assert);
-console.log('Nine two-sided weather effects, voluntary sowing, action limits and expiry passed.');
-
+console.log('All nine cards, independent tile effects, hidden seeds, delayed local patrols and persistence passed.');
 Function('assert',engine + `
 for(const a of eventWindows[0])for(const b of eventWindows[1])for(const c of eventWindows[2]){
  makeGame();state.phase='cards';const picked=[a,b,c];for(const day of picked)preparationStep(day);
  for(let day=2;day<=10;day++){
-  state.round=day;runCalendarEvent();
-  const last=picked.filter(v=>v<=day).at(-1);
-  assert.equal(eventId(),day-last<3?state.calendar.slots[last]:'');
+   state.round=day;runCalendarEvent();const last=picked.filter(v=>v<=day).at(-1);
+   assert.equal(eventId(),last?state.calendar.slots[last]:'');
  }
 }
 `)(assert);
-console.log('All 27 day choices, including early weather replacement, passed.');
+console.log('All 27 date combinations passed.');

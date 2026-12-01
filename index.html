@@ -178,9 +178,9 @@ const CARD_RULES={
  rain4:['雨季','plains','world',1,'每个公开感染平原格，可在全图任意1个空格额外播种1颗。','discount','每个未公开感染的平原格，可花1 AP清除1个相邻公开感染。'],
  mirage4:['海市蜃楼','desert','world',1,'每个公开感染沙漠格，可在全图任意1个空格额外播种1颗。','free','每个未公开感染的沙漠格，可免费搜查自身1次。'],
  tracks4:['雪地足迹','snow','world',1,'每个公开感染雪地格，可在全图任意1个空格额外播种1颗。','freePair','每个未公开感染的雪地格，可免费搜查自身与1个相邻格。'],
- storm4:['暴雨','plains','erode',0,'每个公开感染平原格，移除自身及相邻格中的全部感染和种子。','clearEight','每个未公开感染的平原格，自动从全图清除最多8个感染或种子，优先公开感染。'],
- sand4:['流沙','desert','erode',0,'每个公开感染沙漠格，移除自身及相邻格中的全部感染和种子。','clearEight','每个未公开感染的沙漠格，自动从全图清除最多8个感染或种子，优先公开感染。'],
- snow4:['暴风雪','snow','erode',0,'每个公开感染雪地格，移除自身及相邻格中的全部感染和种子。','clearEight','每个未公开感染的雪地格，自动从全图清除最多8个感染或种子，优先公开感染。']
+ storm4:['暴雨','plains','clearSix',0,'每个公开感染平原格，天气从全图自动移除最多6个感染或种子，优先公开感染。','noSearch','每个未公开感染的平原格，本轮不能搜查。'],
+ sand4:['流沙','desert','clearSix',0,'每个公开感染沙漠格，天气从全图自动移除最多6个感染或种子，优先公开感染。','noSearch','每个未公开感染的沙漠格，本轮不能搜查。'],
+ snow4:['暴风雪','snow','clearSix',0,'每个公开感染雪地格，天气从全图自动移除最多6个感染或种子，优先公开感染。','noSearch','每个未公开感染的雪地格，本轮不能搜查。'],
 };
 for(const [key,[name,terrain,kind,quota,sText,rKind,rText]] of Object.entries(CARD_RULES)){
  const color=CARD_DECKS.findIndex(deck=>deck.includes(key));
@@ -227,7 +227,7 @@ const TERRAIN_EFFECTS={
  }
 };
 // Public, editable event-only numeric settings. Existing games keep their own snapshot.
-const EVENT_TUNING_KEY='spreadResistanceEventTuningV7';
+const EVENT_TUNING_KEY='spreadResistanceEventTuningV8';
 const EVENT_TERRAINS=['plains','desert','snow'];
 const EVENT_SIDES=['spread','resistance'];
 const EVENT_SIGNS=['positive','negative'];
@@ -376,19 +376,6 @@ function chooseEventSpread(id){
  advanceEventSpread();
 }
 function finishEventSpread(){
- if(activeEvent()?.resistance?.kind==='clearEight'){
-  let removed=0;
-  for(const id of state.eventOwnership.resistance){
-   for(let i=0;i<8;i++){
-    const target=state.infected[0]??state.seeds[0]?.id;
-    if(target===undefined)break;
-    state.infected=state.infected.filter(n=>n!==target);
-    state.seeds=state.seeds.filter(s=>s.id!==target);
-    removed++;
-   }
-  }
-  if(removed)log('蓝色天气：逐格清除了 '+removed+' 个感染或种子。');
- }
  if(!state.infected.length&&!state.seeds.length){endGame('Resistance','天气清除了全部种子与感染');return}
  if(fullCoverage()){endGame('Spread','全部24个区域都已感染或有隐藏种子');return}
  beginAutoSpread();
@@ -408,6 +395,13 @@ function runCalendarEvent(){
  if(ev.spread){
   if(se.kind==='immune')for(const id of state.eventOwnership.spread)addWeatherLock('clear',id,1);
   if(re.kind==='autoSeed')for(const id of state.eventOwnership.resistance)if(!occupied(id))addSeed({id,planted:state.round,matureAfter:state.round});
+  if(re.kind==='noSearch')for(const id of state.eventOwnership.resistance)addWeatherLock('search',id,1);
+  if(se.kind==='clearSix')for(const source of state.eventOwnership.spread)for(let i=0;i<6;i++){
+   const target=state.infected[0]??state.seeds[0]?.id;
+   if(target===undefined)break;
+   state.infected=state.infected.filter(n=>n!==target);
+   state.seeds=state.seeds.filter(seed=>seed.id!==target);
+  }
   if(se.kind==='erode'){
    const erased=new Set(state.eventOwnership.spread);
    for(const id of state.eventOwnership.spread)for(const n of neighbors(id))if(occupied(n))erased.add(n);
@@ -599,6 +593,12 @@ function load(){
   const saved=localStorage.getItem('spreadResistanceSaveV26')||localStorage.getItem('spreadResistanceSaveV25');
   if(!saved)return;
   state=JSON.parse(saved);
+  for(const [day,key] of Object.entries(state.calendar?.events||{})){
+   const color=EVENTS[key]?.color;
+   if(color===undefined)continue;
+   state.calendar.rolls??={};
+   state.calendar.rolls[day]={spread:color===2?'negative':'positive',resistance:color===1?'positive':'negative'};
+  }
   // Upgrade an in-progress old save once, without changing its remaining calendar again.
   if(!state.calendar?.rolls)state.calendar=drawCalendar(state.calendar);
   if(['screens','bags','cards'].includes(state.phase)&&!state.calendar.slots)state.calendar.slots=dealCalendarSlots(state.calendar.events);
@@ -660,7 +660,7 @@ function preparationStep(day){
     const index=state.setupIndex;
     if(!eventWindows[index]?.includes(day)||state.calendar.events[day])return;
     const key=state.calendar.slots[day];
-    const roll={spread:index===2?'negative':'positive',resistance:index===0?'negative':'positive'};
+    const roll={spread:index===2?'negative':'positive',resistance:index===1?'positive':'negative'};
     state.calendar.events[day]=key;state.calendar.rolls[day]=roll;
     state.setupIndex++;
     if(state.setupIndex===3){handoff('Spread','stitch');return}
@@ -996,7 +996,7 @@ $('#newGameBtn').onclick=window.newGame;
 const lessons = [
   ['选择席位','1 位 Spread 对抗 3 位 Resistance。每个席位都能交给 AI。你可以先当 Spread，观察种子如何沿着路线扩散。'],
   ['连接港口','锚形标记只会出现在有外露边的三角格上。点 A 图一个港口，再点 B 图一个港口。用剩下的港口把 C 图也连进来，再点「完成拼接」。'],
-  ['埋下种子','Spread 开局放两颗种子。九张牌按绿、黄、蓝分区洗牌盖在第 2–10 天。三名 Resistance 各选自己区间的一天翻牌，事件在选中的日期生效。绿卡 S＋/R－，黄卡 S＋/R＋，蓝卡 S－/R＋。每张卡只检查一种地形。随后最多两次基础扩散，主动播种上限依次为 2、3、4、5 颗。'],
+  ['埋下种子','Spread 开局放两颗种子。九张牌按绿、黄、蓝分区洗牌盖在第 2–10 天。三名 Resistance 各选自己区间的一天翻牌，事件在选中的日期生效。绿卡 S＋/R－，黄卡 S＋/R＋，蓝卡 S－/R－。每张卡只检查一种地形。随后最多两次基础扩散，主动播种上限依次为 2、3、4、5 颗。'],
   ['搜查自己的地图','叶形是隐藏种子，只有 Spread 看得见。星芒是公开感染。Resistance 选一个格子，花 1 点搜索种子，或花 2 点清除公开感染。每人基础 1 点个人行动，另有团队共用的 3 点。'],
   ['沟通与胜负','可以在语音中报出地图字母、格号和搜索结果，交流免费。从第 2 轮开始，先公布上一轮未清除种子的位置，再结算事件。24 格全部有种子或感染时 Spread 胜，全部清空或撑到第 10 轮结束 Resistance 胜。']
 ];

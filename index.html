@@ -112,6 +112,7 @@ body{background-color:#eee8d9;background-image:repeating-linear-gradient(0deg,tr
 .calendar-details{display:grid;gap:7px;margin-top:10px}.calendar-detail{padding:7px 8px;background:#f5efe4;border-radius:6px;text-align:left}.calendar-detail strong{display:block;font-size:12px}.calendar-detail small{display:block;line-height:1.45;margin-top:2px}.calendar-signs{display:flex;flex-direction:column;font-size:10px;line-height:1.05;font-weight:800}.calendar-signs span{white-space:nowrap}
 .event-tuner-dialog{width:min(620px,94vw);max-height:84vh;overflow:auto;border:1px solid #b8a58c;border-radius:13px;padding:22px;background:#f8f3e9;color:#30291f}.event-tuner-dialog::backdrop{background:#241d19aa}.event-tuner-group{margin-top:14px;border-top:1px solid #d7c9b5;padding-top:9px}.event-tuner-group h3{margin:3px 0 9px}.event-tuner-cell{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #e4d8ca}.event-tuner-cell span:first-child{min-width:0}.event-tuner-cell b{display:block;font-size:13px}.event-tuner-cell small{font-size:11px;opacity:.8}.event-tuner-control{display:flex;gap:6px;align-items:center}.event-tuner-control input{width:64px;padding:5px 6px;text-align:center;color:#30291f;background:#fffdf9;border:1px solid #b9a78e;border-radius:6px;font-size:14px}.event-tuner-control small{min-width:40px}.event-tuner-dialog .actionrow{margin-top:15px;flex-wrap:wrap}#eventTunerStatus{font-size:12px;color:#655443}
 .calendar-day.card-back{border-top:4px solid var(--deck-color);padding:3px;color:#363128}
+html[lang="en"] .side .calendar-track{grid-template-columns:repeat(5,minmax(0,1fr))}
 .calendar-day.deck-0{--deck-color:#497654}.calendar-day.deck-1{--deck-color:#b88a27}.calendar-day.deck-2{--deck-color:#407294}
 button.card-back{outline:2px solid var(--deck-color);outline-offset:-2px;cursor:pointer}
 button.card-back:focus-visible{outline:3px solid #221f19;outline-offset:1px}
@@ -122,7 +123,7 @@ button.card-back:focus-visible{outline:3px solid #221f19;outline-offset:1px}
 <div class="shell">
   <header class="topbar">
     <div class="brand"><div class="brandmark">◉</div><div><h1>Spread / Resistance</h1><small>15 种不同形状的三角地图 · 自选开局 · 自主扩散</small></div></div>
-    <div class="top-actions"><button class="secondary small" id="eventTunerBtn">事件参数</button><button class="secondary small" id="guideBtn">玩法教程</button><button class="secondary small" id="voiceBtn" aria-expanded="false" aria-controls="voicePanel">语音房间</button><button class="secondary small" id="newGameBtn">新开一局</button></div>
+    <div class="top-actions"><button class="secondary small" id="languageToggle" type="button" lang="en" aria-label="切换到英文">English</button><button class="secondary small" id="eventTunerBtn">事件参数</button><button class="secondary small" id="guideBtn">玩法教程</button><button class="secondary small" id="voiceBtn" aria-expanded="false" aria-controls="voicePanel">语音房间</button><button class="secondary small" id="newGameBtn">新开一局</button></div>
   </header>
   <section id="voicePanel" class="tools-panel" hidden>
     <h2>队伍语音</h2><p>创建房间后把邀请链接发给队友。首次进入的玩家需要登录 Jitsi 主持通话。棋盘在当前设备上操作。</p>
@@ -966,7 +967,7 @@ function render(){
 }
 window.preparationStep=preparationStep;
 window.setAISeat=(seat,on)=>{if(seat==='spread')aiSetup.spread=on;else{const i=Number(seat.slice(1));aiSetup.resistance[i]=on}if(state){state.ai={spread:aiSetup.spread,resistance:[...aiSetup.resistance]};persist();render()}else renderStatus()};
-window.newGame=()=>{if(state&&state.phase!=='finished'&&!confirm('现在开始新游戏？当前进度会被覆盖。'))return;if(aiTimer!==null){clearTimeout(aiTimer);aiTimer=null}makeGame(aiSetup)};
+window.newGame=()=>{if(state&&state.phase!=='finished'&&!confirm(translate('现在开始新游戏？当前进度会被覆盖。')))return;if(aiTimer!==null){clearTimeout(aiTimer);aiTimer=null}makeGame(aiSetup)};
 window.gameCell=chooseCell;
 window.undoStitch=undoStitch;
 window.finishStitch=finishStitch;
@@ -1065,6 +1066,445 @@ $('#voiceLeave').onclick = () => {
   $('#voiceSession').hidden = true;
   $('#voiceCreate').hidden = false;
 };
+// Leave saved names, notices and log entries in their original format. Translate
+// the rendered copy so existing saves and game rules use the same values.
+const englishCopy = {
+ 'Spread / Resistance — 桌游线上原型': 'Spread / Resistance — Online tabletop prototype',
+ '15 种不同形状的三角地图 · 自选开局 · 自主扩散': '15 triangular map shapes · Choose where to start and spread',
+ '事件参数': 'Event settings',
+ '玩法教程': 'How to play',
+ '语音房间': 'Voice room',
+ '新开一局': 'New game',
+ '队伍语音': 'Team voice chat',
+ '创建房间后把邀请链接发给队友。首次进入的玩家需要登录 Jitsi 主持通话。棋盘在当前设备上操作。': 'Create a room and send the invite to your teammates. The first person to join must sign in to Jitsi to host the call. Play the board on this device.',
+ '创建语音房间': 'Create voice room',
+ '邀请链接': 'Invite link',
+ '复制邀请': 'Copy invite',
+ '在独立窗口加入': 'Join in a separate window',
+ '关闭本页通话': 'Close call on this page',
+ '关闭': 'Close',
+ '天气事件 · 数值测试': 'Weather events · Balance settings',
+ '九事件 V4 · 可调整额外播种上限，不修改地图、回合或胜负规则。数值在下一局应用，刷新页面也会保留。': 'Nine V4 events · Adjust the extra seed limits. Map, turn and victory rules stay the same. Changes persist across reloads and apply to the next game.',
+ '恢复默认数值': 'Restore defaults',
+ '复制参数 JSON': 'Copy settings JSON',
+ '已保存': 'Saved',
+ '上一步': 'Previous',
+ '下一步': 'Next',
+ '返回游戏': 'Back to game',
+ '每个感染格每轮天气播种上限': 'Weather seeds per infected tile per round',
+ '旧版事件参数': 'Legacy event settings',
+ '颗 / 处': 'seeds / tiles',
+ '传播或清除次数': 'Spread or clear actions',
+ '效果持续轮数': 'Effect duration in rounds',
+ '修改会自动保存，下一局开始生效；本局仍使用开局时的数值。': 'Changes save automatically and apply to the next game. This game keeps its starting values.',
+ '已恢复默认参数，下一局生效。': 'Defaults restored. They apply to the next game.',
+ '已复制事件数值。': 'Event settings copied.',
+ '浏览器禁止自动复制，可从开发者工具查看本地保存的事件参数。': 'The browser blocked copying. You can view the saved event settings in developer tools.',
+ '加入后点击房间内的麦克风并允许使用。若浏览器限制嵌入式通话，请使用独立窗口。': 'After joining, click the microphone in the room and grant permission. If the browser blocks the embedded call, use a separate window.',
+ '队伍语音室': 'Team voice room',
+ '邀请链接已复制。': 'Invite link copied.',
+ '请复制选中的链接。': 'Copy the selected link.',
+ '选择席位': 'Choose seats',
+ '1 位 Spread 对抗 3 位 Resistance。每个席位都能交给 AI。你可以先当 Spread，观察种子如何沿着路线扩散。': 'One Spread player faces three Resistance players. AI can fill any seat. Try playing as Spread to see how seeds follow the routes.',
+ '连接港口': 'Link ports',
+ '锚形标记只会出现在有外露边的三角格上。点 A 图一个港口，再点 B 图一个港口。用剩下的港口把 C 图也连进来，再点「完成拼接」。': 'Anchors appear only on triangle tiles with an exposed edge. Select a port on Map A and one on Map B. Use two unused ports to link Map C, then select Finish linking.',
+ '埋下种子': 'Plant seeds',
+ 'Spread 开局放两颗种子。九张牌按绿、黄、蓝分区洗牌盖在第 2–10 天。三名 Resistance 各选自己区间的一天翻牌，绿牌在黄牌生效时结束，黄、蓝牌持续到终局。暴雨和流沙的禁搜只在当天生效。每轮逐格判断。绿卡 S＋/R－，黄卡 S＋/R＋，蓝卡 S－/R－。每张卡只检查一种地形。随后最多两次基础扩散，主动播种上限依次为 2、3、4、5 颗。': 'Spread starts with two seeds. Nine cards are shuffled by color and placed face down on days 2–10. Each Resistance player reveals one day in their own window. The green card ends when yellow starts. Yellow and blue last through the end of the game. Rainstorm and Quicksand block searches only on their reveal day. Resolve effects tile by tile each round. Green is S+/R−, yellow S+/R+, and blue S−/R−. Each card applies to one terrain. Spread can then take up to two basic spread actions. The manual seed limit rises from 2 to 3, 4 and 5.',
+ '搜查自己的地图': 'Search your own map',
+ '叶形是隐藏种子，只有 Spread 看得见。星芒是公开感染。Resistance 选一个格子，花 1 点搜索种子，或花 2 点清除公开感染。每人基础 1 点个人行动，另有团队共用的 3 点。': 'Leaves mark hidden seeds, visible only to Spread. Starbursts mark public infections. Resistance chooses a tile and spends 1 AP to search for a seed or 2 AP to clear an infection. Each player gets 1 personal AP and the team shares 3 AP.',
+ '沟通与胜负': 'Communication and victory',
+ '可以在语音中报出地图字母、格号和搜索结果，交流免费。从第 2 轮开始，先公布上一轮未清除种子的位置，再结算事件。24 格全部有种子或感染时 Spread 胜，全部清空或撑到第 10 轮结束 Resistance 胜。': 'Players can share map letters, tile numbers and search results by voice at no AP cost. From round 2, reveal the locations of surviving seeds from the previous round before resolving weather. Spread wins when all 24 tiles contain a seed or infection. Resistance wins by clearing them all or surviving through round 10.',
+ '可直接在浏览器运行 · 单设备轮流操作': 'Play in your browser · Take turns on one device',
+ 'Spread 把种子埋进地图，Resistance 找出并清除它们。': 'Spread plants hidden seeds. Resistance finds and clears them.',
+ '地形 × 双阵营随机天气测试版': 'Playtest with terrain and weather for both sides',
+ '。九张事件卡盖在第 2–10 天。三名 Resistance 分别从第 2–4、5–7、8–10 天选一天翻牌；颜色固定双方正负效果，日历直接公开且全局固定；每张地图的八个格子随机拥有平原、沙漠或雪地，出海口与地形重叠。10 轮之内 Spread 必须占满全图，Resistance 只需守住任何空格。': '. Nine event cards start face down on days 2–10. Each Resistance player reveals one day in their own window: 2–4, 5–7 or 8–10. Card colors determine whether effects help or hinder each side. The calendar is public and fixed. Each map has eight tiles randomly assigned plains, desert or snow. Ports share a tile with terrain. Spread must occupy the whole board within 10 rounds. Resistance only needs to keep one tile unoccupied.',
+ '基础玩法：从 15 种不同形状及颜色的不同轮廓的地图中抽出三张三角地图，每张由 8 个共边相接的编号区域组成，并有 5 个出海口候选。Spread 先点击配对出海口拼图，随后 Spread 在全图任选两个不同格子放置初始种子（可同图）；Resistance 只看自己的地图，不知道拼接方式。上轮剩余种子在新一轮开始时公开成感染；Spread 每轮最多选择 2 个公开感染自行决定传播位置，再由 Resistance 应对。共边相接的三角格最多沿三条共边传播。': 'Three of 15 map shapes are drawn. Each map has eight numbered triangular tiles that share edges and five possible ports. Spread links pairs of ports, then plants seeds on any two different tiles, including on the same map. Resistance players see only their own map and cannot see the links. At the start of each new round, surviving seeds become public infections. Spread can choose up to two public infections to spread from before Resistance acts. Each triangular tile can spread across up to three shared edges.',
+ '① Spread 拼地图': '① Spread links the maps',
+ '三角区域只有共边才相邻，沿三条边传播。点击两个不同地图的出海口完成一条连接；再选一对港口把三张地图连起来。': 'Triangles are adjacent when they share an edge. Spread can travel across any of the three edges. Select ports on two different maps to link them, then use another pair to connect all three maps.',
+ '② Spread 放种子': '② Spread plants seeds',
+ 'Spread 在全图任意两个不同格子放初始种子（可同图）；第 2 / 3–6 / 7–8 / 9–10 轮主动播种上限分别为 2 / 3 / 4 / 5 颗，额外播种按当轮天气卡选格。': 'Spread can plant the two starting seeds on any two different tiles, including on the same map. The manual seed limits are 2 in round 2, 3 in rounds 3–6, 4 in rounds 7–8 and 5 in rounds 9–10. The active weather card determines extra seed placements.',
+ '③ Resistance 应对': '③ Resistance responds',
+ '每位 Resistance 每轮有 1 次行动，团队另有 3 次共享行动，不需要预先分配。搜索种子通常用 1 AP，清除公开感染花费 2 AP。每清除 1 个，行动者下一轮个人 AP +1。搜查结果可以自由告诉队友，交流不消耗行动。': 'Each Resistance player gets 1 personal AP per round and the team shares 3 AP without allocating them in advance. Searching usually costs 1 AP and clearing a public infection costs 2 AP. Each clear gives that player +1 personal AP next round. Players can share search results for free.',
+ '④ 爆发蔓延': '④ Infections spread',
+ 'Spread 阶段开始时，Spread 每轮最多选择 2 个成熟感染向相邻空格埋下隐藏种子，随后 Resistance 才能搜索或清除。下轮开始时，剩余种子先成熟并报出岛名和 Zone 编号，再结算天气。': 'At the start of the Spread phase, Spread can choose up to two mature infections to plant hidden seeds on adjacent empty tiles. Resistance then gets to search or clear. At the start of the next round, surviving seeds mature and their island and zone are announced before weather resolves.',
+ '可在屏幕上方分别选择人类或 AI 席位。单设备轮流操作时会提示交接；Resistance 看不到 Spread 的种子和出海口拼接方式。': 'Choose a human or AI for each seat at the top of the screen. Follow the handoff prompts when sharing a device. Resistance cannot see the seeds or port links.',
+ '🌿 平原　☀ 沙漠　❄ 雪地　⚓ 出海口　🦠 公开感染　🌾 隐藏种子': '🌿 Plains · ☀ Desert · ❄ Snow · ⚓ Port · 🦠 Public infection · 🌾 Hidden seed',
+ '开局日历已经随机生成并公开了每个事件的两方正负效果，不会临时重抽。公开感染格属于 Spread；空格和隐藏种子格属于 Resistance。地图显示封锁状态，不需要计算储备。': 'The game generates the calendar at setup and shows both sides’ effects. Cards are never redrawn midgame. Public infections belong to Spread. Empty tiles and hidden seeds count as Resistance tiles. The map shows blocked tiles directly.',
+ '开始新游戏': 'Start new game',
+ '胜负：Spread 在 10 轮内占满全图获胜；Resistance 清空感染或撑过第 10 轮获胜。': 'Spread wins by occupying the whole board within 10 rounds. Resistance wins by clearing the board or surviving through round 10.',
+ '原型规则': 'Prototype rules',
+ 'Resistance 行动': 'Resistance actions',
+ '每人每轮基础 1 AP，团队共享 3 AP。搜索通常 1 AP；清除感染花费 2 AP。': 'Each player gets 1 AP per round and the team shares 3 AP. Searching usually costs 1 AP and clearing an infection costs 2 AP.',
+ '地图拼接': 'Map linking',
+ '每张地图由 8 个共边相接的三角区域组成，Spread 从 5 个标记出海口中连接两组不同地图。': 'Each map has eight edge-connected triangles and five marked ports. Spread links two pairs of ports across different maps.',
+ '自动保存': 'Autosave',
+ '游戏进度保存在当前浏览器，刷新页面后可以继续。': 'Your game is saved in this browser. Reload the page to continue.',
+ '人类': 'Human',
+ '玩家设置': 'Player settings',
+ '选 AI 的席位会自动操作；Resistance AI 只按本地图线索搜索。': 'AI seats act automatically. Resistance AI searches using only clues from its own map.',
+ 'Spread 1 人，对抗 Resistance 3 人': '1 Spread player vs. 3 Resistance players',
+ '同一设备轮流操作，AI 按选定席位自动行动': 'Take turns on one device. AI plays its assigned seats automatically.',
+ '阶段：': 'Phase:',
+ 'Spread 拼接地图': 'Spread links the maps',
+ 'Spread 天气扩散': 'Spread weather action',
+ 'Spread 选择传播方向': 'Spread chooses a route',
+ 'Spread 行动': 'Spread turn',
+ 'Spread 放置初始种子': 'Spread plants starting seeds',
+ '轮到交接设备': 'Device handoff',
+ ' · AI自动行动': ' · AI-controlled',
+ '局势信息已隐藏': 'Board status hidden',
+ 'AI 回合': 'AI turn',
+ 'AI 正在准备': 'AI is setting up',
+ 'AI 正在行动': 'AI is taking its turn',
+ '行动结束后会提示下一位玩家。': 'The next player will be prompted when the turn ends.',
+ '请将设备交给该玩家，抽取自己的岛屿。': 'Pass the device to this player to draw their island.',
+ '确认并交接': 'Confirm and pass',
+ '抽取地图': 'Draw island',
+ '领取地图底板与白板笔，稍后秘密连接两组港口。': 'Take the map board and a dry-erase marker. You will link two pairs of ports in secret.',
+ '确认只有本人看屏幕后，翻开身份挡板。': 'Make sure only you can see the screen before revealing your role.',
+ '收起挡板并交接': 'Hide role and pass',
+ '查看我的身份': 'Reveal my role',
+ 'AI 会根据自己能看到的信息选择行动。': 'AI chooses an action based on the information it can see.',
+ '轮流交接': 'Pass the device',
+ '确认后进入该角色的操作界面。Resistance 只会看到当前玩家自己的地图。': 'Confirm to start this role’s turn. Resistance players see only their own map.',
+ '进入 Spread 回合': 'Start Spread turn',
+ '查看我的地图': 'View my map',
+ '点击任意带⚓的格子，再点击另一张地图的港口，完成一条连接。': 'Select an anchored tile, then a port on another map to link them.',
+ 'Spread · 开局拼接': 'Spread · Link the maps',
+ '点击两个港口建立连接': 'Select two ports to link them',
+ '先选一个带⚓的格子，再选另一张地图上的港口。重复一次完成两组连接；每个港口只能用一次，三张地图都要连通。': 'Select an anchored tile, then a port on another map. Repeat to make two links. Use each port only once and connect all three maps.',
+ '撤回': 'Undo',
+ '完成拼接': 'Finish linking',
+ 'Spread · 初始放置': 'Spread · Starting placement',
+ '放置两个初始隐藏种子': 'Place two starting hidden seeds',
+ '在全图任选两个不同的空格放种子（可位于同一张地图）。Resistance 不会看到种子位置，也不知道拼接方式。': 'Pick any two different empty tiles, including on the same map. Resistance cannot see the seeds or the port links.',
+ '尚未选择位置': 'No tile selected',
+ '放置初始种子': 'Plant starting seed',
+ '已撤回最近一组港口连接。': 'Last port link undone.',
+ '还需要把三张地图都连接起来；两条连接即可。': 'Connect all three maps using two links.',
+ '可以在全图任意两个不同格子放置初始种子，也可以选择同一张地图的两格。': 'Place your starting seeds on any two different tiles, including on the same map.',
+ '地图拼接完成，轮到 Spread 自由选择初始种子位置。': 'The maps are linked. Spread can now choose where to plant the starting seeds.',
+ '两组连接已完成。': 'Both links are complete.',
+ '请点击带⚓的出海口格子。': 'Select an anchored port tile.',
+ '这个出海口已经连接，请选择其他格子。': 'This port is already linked. Choose another tile.',
+ '已取消选择；请选择一对出海口。': 'Selection cleared. Choose a pair of ports.',
+ '一条连接必须连接两张不同地图；请选另一张地图上的出海口。': 'A link must join two different maps. Choose a port on another map.',
+ '这两张地图已经连通；请选择尚未连通的地图。': 'These maps are already connected. Choose an unconnected map.',
+ '再选择另一对出海口。': 'Select another pair of ports.',
+ '三张地图已连通，可以完成拼接。': 'All three maps are connected. You can finish linking.',
+ 'Spread 完成了一组港口连接。': 'Spread linked a pair of ports.',
+ '这个格子已有种子。': 'This tile already has a seed.',
+ '第一颗种子已放置。第二颗可放在全图任意其他空格。': 'First seed planted. Place the second on any other empty tile.',
+ 'Spread 自行选择全图两个不同格子，放下两颗初始隐藏种子。': 'Spread planted two starting seeds on different tiles.',
+ 'Spread · 天气事件': 'Spread · Weather event',
+ '额外播种': 'Extra seed placement',
+ '从沙漠感染源向不同的直接邻格播种。': 'Plant seeds on different tiles directly adjacent to the infected desert tile.',
+ '从当前路径的末端连续向外播种，不走回头路、不跳格。': 'Plant outward from the end of the current path. Do not backtrack or skip tiles.',
+ '先选起点，再点绿色空格。每个公开感染的对应地形格独立结算。': 'Select a source, then a green empty tile. Each public infection on the affected terrain resolves separately.',
+ '请选择带 × 标记的公开感染格': 'Choose a public infection marked ×',
+ '跳过天气扩散': 'Skip weather spread',
+ '感染扩散': 'Basic spread',
+ '选择感染源与相邻格进行扩散': 'Choose an infection and an adjacent tile',
+ '基础扩散': 'Basic spread',
+ '次。点击公开感染格，再点击相邻绿色空格；最多从两个不同的公开感染源各扩散一次。天气扩散已在单独阶段执行。': 'actions used. Select a public infection, then an adjacent green empty tile. You can spread once from each of up to two different sources. Weather spread has already resolved.',
+ '请点击一个成熟感染选择扩散来源': 'Select a mature infection as the source',
+ '跳过剩余扩散': 'Skip remaining spread',
+ '结束 Spread 行动': 'End Spread turn',
+ '点击绿色区域，自己决定扩散路线': 'Select a green tile to choose your route',
+ '没有合法相邻空位': 'No eligible adjacent empty tiles',
+ '这个格子已经有感染或种子，不能重复放置。': 'This tile already contains an infection or a seed.',
+ '本轮天气保护了这个地形格，无法向这里放置种子。': 'Weather protects this tile from sowing this round.',
+ '只能放在任意公开感染或隐藏种子的相邻空格（或未封锁的配对出海口）。': 'Plant on an empty tile adjacent to a public infection or hidden seed, or across an open port link.',
+ '查看你的地图并选择行动': 'View your map and choose an action',
+ '先点本图的编号格，再选择搜索或清除。锚形标记是可通往其他地图的候选出海口。': 'Select a numbered tile on your map, then search or clear it. Anchors mark ports that may link to other maps.',
+ '个人行动：': 'Personal AP:',
+ '共享行动：': 'Shared AP:',
+ '选择：': 'Selected:',
+ '无': 'None',
+ '搜索通常花费 1 AP，常规清除花费 2 AP；使用黄牌时先点自己岛上要处理的格子；隐藏种子按 Resistance 格计算。搜查结果可以口头分享；已埋下的种子会独立成熟，即使来源感染被清除也不受影响。': 'Searching usually costs 1 AP and clearing normally costs 2 AP. To use a yellow card, select the target tile on your island first. Hidden seeds count as Resistance tiles. You can share search results aloud. Seeds mature independently, even if their source is cleared.',
+ '找到了！种子已清除。': 'Seed found and cleared!',
+ '当前没有找到种子，可把结果告诉队友。': 'No seed found. You can share the result with your teammates.',
+ '清除本格（免费）': 'Clear this tile (free)',
+ '搜查本格（免费）': 'Search this tile (free)',
+ '已清除公开感染。': 'Public infection cleared.',
+ '找到并清除了种子。': 'Seed found and cleared.',
+ '未找到种子。': 'No seed found.',
+ '🌿 平原 · ☀ 沙漠 · ❄ 雪地；带⚓的是出海口。点击两个不同地图上的港口，完成一条连接。': '🌿 Plains · ☀ Desert · ❄ Snow. Anchors mark ports. Select ports on two different maps to make a link.',
+ '三角格共边即可扩散；绿色虚线格可以放置种子。实际连接的两对出海口对 Resistance 隐藏。': 'Spread travels across shared edges. Green dashed tiles can receive seeds. Resistance cannot see the two port links.',
+ '点击 ⚓ 选择连接': 'Select ⚓ to link',
+ '8 个三角区域': '8 tiles',
+ 'Spread 可见': 'Spread view',
+ '你的地图': 'Your map',
+ '地图隐藏': 'Map hidden',
+ '仅查看自己的地图': 'Only your map is visible',
+ '（本地图）': ' (your map)',
+ '✷ 双阵营随机天气': '✷ Random weather for both sides',
+ '正面': 'bonus',
+ '负面': 'penalty',
+ '双方效果由同一张事件卡决定，本轮地图效果请看天气卡和格子标记。': 'The same card determines both sides’ effects. Check the weather card and tile markers for this round.',
+ '天气封锁区暂时不能播种。': 'Weather-blocked tiles cannot receive seeds for now.',
+ '局势面板': 'Board status',
+ '轮次': 'Round',
+ '第': 'Round',
+ '轮': 'rounds',
+ '本地图感染': 'Infections on your map',
+ '隐藏种子（Spread 可见）': 'Hidden seeds (visible to Spread)',
+ '感染蔓延': 'How infection spreads',
+ 'Spread 每轮最多从两个不同公开感染格各基础扩散一次，再按本轮上限主动播种。天气效果见本轮事件卡。清除公开感染每次花费 2 AP。感染若在之后被清除，已埋下的种子仍会成熟；若在 Spread 阶段开始前已被清除，则不会埋种。搜索落空会给团队提供搜查信息。清除感染的玩家下一轮个人 AP +1（奖励只持续一轮）。': 'Each round, Spread can spread once from each of up to two different public infections, then plant seeds up to the round limit. Check the active event card for weather effects. Clearing a public infection costs 2 AP. Seeds already planted will still mature if their source is later cleared. Sources cleared before the Spread phase cannot plant seeds. Unsuccessful searches provide the team with information. A player gains +1 personal AP next round for clearing an infection. This bonus lasts one round.',
+ '行动记录': 'Action log',
+ '统计外对局 · 第一轮': 'Unranked game · Round 1',
+ '游戏结束': 'Game over',
+ '开局淘汰': 'Opening elimination',
+ '本局不计入 Spread 或 Resistance 的胜率。': 'This game does not count toward either side’s win rate.',
+ '再开一局': 'Play again',
+ '查看 Spread 全图': 'View the full Spread board',
+ '现在开始新游戏？当前进度会被覆盖。': 'Start a new game? This will replace your current progress.',
+ '天气清除了全部种子与感染': 'Weather cleared all seeds and infections',
+ '全部种子与感染已清除': 'All seeds and infections were cleared',
+ '开局淘汰（不计入双方统计胜率）。': 'Opening elimination (excluded from both sides’ win rates).',
+ '新游戏开始。Spread 先把三个地图的出海口两两连接。': 'New game started. Spread will link two pairs of ports to connect the three maps.',
+ 'Spread 天气传播：': 'Spread weather spread: ',
+ 'Spread 基础扩散：': 'Spread basic spread: ',
+ 'Spread 主动放置种子：': 'Spread manually planted a seed at ',
+ 'Resistance 回合开始：每人基础 1 AP、团队共享 3 AP。': 'Resistance turns begin. Each player gets 1 personal AP and the team shares 3 AP.',
+ '公开感染：': 'Seeds matured into public infections: ',
+ '本局三色日历': 'Three-color calendar',
+ '☷ 本局日历': '☷ Game calendar',
+ '绿牌到黄牌生效时结束。黄牌和蓝牌持续到终局；暴雨和流沙的禁搜只在各自生效当天。每轮逐格结算。': 'Green ends when yellow begins. Yellow and blue last through the end of the game. Rainstorm and Quicksand block searches only on their reveal day. Resolve effects tile by tile each round.',
+ 'A · 风暴交替': 'A · Shifting Storms',
+ 'B · 热浪与暴雨': 'B · Heat and Rain',
+ 'C · 干旱与冰封': 'C · Drought and Ice',
+ 'D · 融雪与塌陷': 'D · Thaw and Sinkholes',
+ '绿色': 'Green',
+ '黄色': 'Yellow',
+ '蓝色': 'Blue',
+ '地图袋 A': 'Map bag A',
+ '地图 A': 'Map A',
+ '地图 B': 'Map B',
+ '地图 C': 'Map C',
+ '北湾三角洲': 'North Bay Delta',
+ '东岬群岛': 'East Cape Isles',
+ '长风海角': 'Longwind Cape',
+ '翡翠滩': 'Jade Beach',
+ '月影湾': 'Moonshadow Bay',
+ '赤岩海岸': 'Redrock Coast',
+ '银沙群岛': 'Silversand Isles',
+ '霜叶半岛': 'Frostleaf Peninsula',
+ '紫藤岬': 'Wisteria Cape',
+ '琥珀群礁': 'Amber Reefs',
+ '苍蓝港': 'Azure Harbor',
+ '珊瑚滩': 'Coral Beach',
+ '暮光湾': 'Twilight Bay',
+ '青岚群岛': 'Blue Mist Isles',
+ '金雀海角': 'Goldfinch Cape',
+ '平原': 'Plains',
+ '沙漠': 'Desert',
+ '雪地': 'Snow',
+ '出海口': 'Port',
+ '公开感染': 'Public infection',
+ '隐藏种子': 'Hidden seed',
+ '禁止播种': 'Sowing blocked',
+ '禁止搜索': 'Search blocked',
+ '禁止清除': 'Clearing blocked',
+ '平原生长季': 'Plains Growing Season',
+ '平原雨季': 'Plains Rainy Season',
+ '平原地动': 'Plains Tremor',
+ '沙漠沙尘暴': 'Desert Sandstorm',
+ '沙漠干旱季': 'Desert Drought',
+ '沙漠热浪': 'Desert Heatwave',
+ '雪地暴风雪': 'Snowfield Blizzard',
+ '雪地融雪': 'Snowfield Thaw',
+ '雪地冰封': 'Snowfield Freeze',
+ '浓雾': 'Dense Fog',
+ '沙尘暴': 'Sandstorm',
+ '冰封': 'Freeze',
+ '雨季': 'Rainy Season',
+ '海市蜃楼': 'Mirage',
+ '雪地足迹': 'Snow Tracks',
+ '暴雨': 'Rainstorm',
+ '流沙': 'Quicksand',
+ '暴风雪': 'Blizzard',
+ '选这块感染平原所在岛的一格空地播种。': 'Plant on an empty tile on the same island as this infected plains tile.',
+ '本轮不能搜查这块平原。': 'This plains tile cannot be searched this round.',
+ '从这块感染沙漠出发，在一到两步远的空格播种。': 'Plant on an empty tile one or two steps from this infected desert tile.',
+ '普通搜查这块沙漠要花 2 AP。': 'A normal search on this desert tile costs 2 AP.',
+ '从这块感染雪地向任意空雪地播种，可以跨岛。': 'Plant on any empty snow tile, including on another island.',
+ '本轮不能搜查这块雪地。': 'This snow tile cannot be searched this round.',
+ '从这块感染平原向空港口播种。': 'Plant from this infected plains tile onto an empty port.',
+ '每有一块未公开感染的平原，三人各可免费在本岛清除一格感染，或搜查一个港口及其邻格中的一格。': 'For each plains tile without a public infection, each Resistance player can clear an infection on their island or search a port or one of its neighbors for free.',
+ '选本岛的空格，或另一座岛的空沙漠播种。': 'Plant on an empty tile on this island or an empty desert tile on another island.',
+ '每有一块未公开感染的沙漠，三人各可免费搜索或清除自己岛上的一格。': 'For each desert tile without a public infection, each Resistance player can search or clear one tile on their own island for free.',
+ '从这块感染雪地向任意空雪地或空沙漠播种。': 'Plant from this infected snow tile onto any empty snow or desert tile.',
+ '每有一块未公开感染的雪地，三人各可清除本岛一格感染。本岛没有可清除的感染时，可改为免费搜查一格。': 'For each snow tile without a public infection, each Resistance player can clear one infection on their island. If there is no infection to clear, they can search one tile for free instead.',
+ '这格若是港口，普通传播不能经它跨岛。': 'If this tile is a port, normal spread cannot cross to another island through it.',
+ '只在暴雨当天：这格若是港口，不能搜查它。': 'On the Rainstorm reveal day only, this tile cannot be searched if it is a port.',
+ '主动播种时，不能从这块公开感染的沙漠出发。': 'This publicly infected desert tile cannot be a source for manual sowing.',
+ '只在流沙当天：不能搜查这块沙漠。': 'On the Quicksand reveal day only, this desert tile cannot be searched.',
+ '基础传播时，不能选这块感染雪地当起点。': 'This infected snow tile cannot be a source for basic spread.',
+ '普通搜查这块雪地要花 2 AP。': 'A normal search on this snow tile costs 2 AP.',
+ '藤蔓蔓延': 'Creeping Vines',
+ '土壤封锁': 'Soil Lockdown',
+ '净土行动': 'Clean Ground',
+ '浓雾遮蔽': 'Fog Cover',
+ '沙暴播种': 'Sandstorm Sowing',
+ '流沙封地': 'Quicksand Lockdown',
+ '沙墙防线': 'Sand Wall',
+ '沙尘遮眼': 'Blinding Dust',
+ '雪崩蔓延': 'Avalanche Spread',
+ '病毒冻结': 'Deep Freeze',
+ '冰川防护': 'Glacial Shield',
+ '救援受阻': 'Blocked Relief',
+};
+
+const englishPatterns = [
+ [/。第\s*(\d+)\s*轮结束，共有 (\d+) 个公开感染和 (\d+) 个隐藏种子。/g, '. Game ended in round $1. Public infections: $2. Hidden seeds: $3. '],
+ [/全部\s*24\s*个区域都已感染或有隐藏种子/g, 'All 24 tiles contain an infection or a hidden seed'],
+ [/撑过全部 (\d+) 轮，仍有未被占据的格子/g, 'Held at least one unoccupied tile through all $1 rounds'],
+ [/(Spread|Resistance) 获胜：/g, '$1 wins: '],
+ [/(Spread|Resistance) 获胜/g, '$1 wins'],
+ [/已保存 (\S+) = (\d+)；下一局生效。/g, 'Saved $1 = $2. It applies to the next game.'],
+ [/请输入 0 到 (\d+) 之间的整数。/g, 'Enter a whole number from 0 to $1.'],
+ [/([\w-]+) 玩家类型/g, 'Player type ($1)'],
+ [/翻开第 (\d+) 天的牌/g, 'Reveal the card for day $1'],
+ [/点击第 (\d+)–(\d+) 天中的一张牌背。选中的日期就是事件日。/g, 'Choose a face-down card from days $1–$2. The selected day is the event day.'],
+ [/翻开一张(绿色|黄色|蓝色)事件卡/g, 'Reveal a $1 event card'],
+ [/(绿色|黄色|蓝色)牌背/g, '$1 card'],
+ [/(绿色|黄色|蓝色)挡板 · 个人 AP ×1。团队每轮共享 3 AP。/g, '$1 screen · 1 personal AP. The team shares 3 AP each round.'],
+ [/请将设备交给玩家 (\d+)/g, 'Pass the device to player $1'],
+ [/请向 Spread 报告地图名称：/g, 'Tell Spread your island name: '],
+ [/请把设备交给 /g, 'Pass the device to '],
+ [/ 正在思考/g, ' is thinking'],
+ [/Spread 自动拼接了 (\d+) 组出海口。/g, 'Spread automatically linked $1 port pair(s).'],
+ [/自动连接了 (\d+) 组出海口。/g, 'Automatically linked $1 port pair(s).'],
+ [/已选 (.+?)；再点击另一张地图上的一个出海口。/g, 'Selected $1. Choose a port on another map.'],
+ [/连接完成 (\d+) \/ 2。/g, '$1 / 2 links complete. '],
+ [/已连接 (\d+) \/ 2/g, '$1 / 2 links'],
+ [/已选择 /g, 'Selected '],
+ [/主动放种子 · 剩余 (\d+) 次/g, 'Manual sowing · Seeds left: $1'],
+ [/本轮最多可主动放 (\d+) 颗种子，放在全图任意公开感染或隐藏种子的相邻空格；本轮新放下的种子也可以继续作为相邻来源。绿色虚线格可以选择。/g, 'Manually plant up to $1 seeds this round. Choose an empty tile adjacent to a public infection or hidden seed, including seeds planted this round. Green dashed tiles are eligible.'],
+ [/可选来源 (\d+) 格/g, 'Eligible sources: $1'],
+ [/当前来源 (.+?) · 剩余 (\d+) 次 · 可放 (.*)/g, 'Source: $1 · Seeds left: $2 · Targets: $3'],
+ [/当前来源：(.+?)；可选目标：(.*)/g, 'Source: $1 · Targets: $2'],
+ [/可选感染源：(\d+)/g, 'Eligible infections: $1'],
+ [/搜索所选格 · (\d+) 点/g, 'Search selected tile · $1 AP'],
+ [/清除所选感染 · (\d+) 点/g, 'Clear selected infection · $1 AP'],
+ [/结束 (Resistance \d) 行动/g, 'End $1 turn'],
+ [/(Resistance \d) 行动开始（个人行动 (\d+) 次，团队共享剩余 (\d+) 次）。/g, '$1 starts their turn ($2 personal AP, $3 shared AP remaining).'],
+ [/(Resistance \d) 行动/g, '$1 turn'],
+ [/(地图 [ABC]) 搜索 (.+?)，找到并清除了隐藏种子。/g, '$1 searched $2 and cleared a hidden seed.'],
+ [/(地图 [ABC]) 搜索 (.+?)，当前没有隐藏种子；可把结果告诉队友，避免重复搜索。/g, '$1 searched $2 and found no hidden seed. Share the result to avoid duplicate searches.'],
+ [/(地图 [ABC]) 花费 (\d+) AP 清除了一个已公开感染。此前已经埋下的种子仍会成熟；清除后该感染不会再产生新种子；下一轮本玩家个人 AP \+1。/g, '$1 spent $2 AP to clear a public infection. Existing seeds still mature, and the cleared infection cannot plant more. This player gets +1 personal AP next round.'],
+ [/(Resistance \d AI) 花费 (\d+) AP 清除了 (.+?)。/g, '$1 spent $2 AP to clear $3.'],
+ [/(Resistance \d AI) 搜索 (.+?)，找到隐藏种子。/g, '$1 searched $2 and found a hidden seed.'],
+ [/(Resistance \d AI) 搜索 (.+?)，未找到种子。/g, '$1 searched $2 and found no seed.'],
+ [/你只看到自己的地图。格子编号 1–8；Spread 从 5 个出海口候选中选择连接位置，本图出海口为 ([\d、]+) 号。/g, 'You see only your own map. Tiles are numbered 1–8. Spread chooses links from five candidate ports. Your ports are at $1.'],
+ [/本地图感染 (\d+)/g, 'Infections on your map: $1'],
+ [/^感染 (\d+) \/ 24$/g, 'Infections: $1 / 24'],
+ [/公开感染 (\d+) 格；其他 (\d+) 格。按本轮天气开始时的状态判定。/g, '$1 publicly infected tiles and $2 other tiles when weather began this round.'],
+ [/本岛：/g, 'This island: '],
+ [/仍生效 · (.+?)：/g, 'Still active · $1: '],
+ [/每个感染格每轮最多 (\d+) 颗。/g, 'Up to $1 seeds per infected tile per round.'],
+ [/每个对应的 Resistance 格，清除自身或相邻最多 (\d+) 处公开感染/g, 'Each matching Resistance tile can clear up to $1 public infections on itself or adjacent tiles.'],
+ [/每个平原公开感染格沿不走回头路的路径播下最多 (\d+) 颗种子/g, 'Each publicly infected plains tile plants up to $1 seeds along a path without backtracking.'],
+ [/每个沙漠公开感染格向自身相邻空格播下最多 (\d+) 颗种子/g, 'Each publicly infected desert tile plants up to $1 seeds on adjacent empty tiles.'],
+ [/每个雪地公开感染格沿不回头的路径播下最多 (\d+) 颗种子/g, 'Each publicly infected snow tile plants up to $1 seeds along a path without backtracking.'],
+ [/每个平原公开感染格及其邻格持续 (\d+) 轮禁止播种/g, 'Each publicly infected plains tile and its neighbors cannot receive seeds for $1 round(s).'],
+ [/每个非公开感染平原格及其邻格持续 (\d+) 轮不能搜索种子/g, 'Each plains tile without a public infection and its neighbors cannot be searched for $1 round(s).'],
+ [/每个沙漠公开感染格及其邻格禁止播种持续 (\d+) 轮/g, 'Each publicly infected desert tile and its neighbors cannot receive seeds for $1 round(s).'],
+ [/每个非公开感染沙漠格及其邻格持续 (\d+) 轮不能接收新种子/g, 'Each desert tile without a public infection and its neighbors cannot receive seeds for $1 round(s).'],
+ [/每个非公开感染沙漠格及其邻格持续 (\d+) 轮不能搜索种子/g, 'Each desert tile without a public infection and its neighbors cannot be searched for $1 round(s).'],
+ [/每个雪地公开感染格无法扩散，感染港口持续 (\d+) 轮封闭/g, 'Publicly infected snow tiles cannot spread and infected ports are closed for $1 round(s).'],
+ [/每个非公开感染雪地格和邻格持续 (\d+) 轮不能接收种子/g, 'Each snow tile without a public infection and its neighbors cannot receive seeds for $1 round(s).'],
+ [/每个非公开感染雪地格周围公开感染持续 (\d+) 轮不能清除/g, 'Public infections adjacent to snow tiles without a public infection cannot be cleared for $1 round(s).'],
+ [/(平原|沙漠|雪地)天气：/g, '$1 weather: '],
+ [/第\s*(\d+)\s*天/g, 'Day $1'],
+ [/第\s*(\d+)\s*轮/g, 'Round $1'],
+];
+
+const escapeRegExp = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const englishFragments = new RegExp(
+ Object.keys(englishCopy).sort((a,b)=>b.length-a.length).map(escapeRegExp).join('|'), 'g'
+);
+const languageKey='strainLanguage';
+let language='zh-CN';
+try{if(localStorage.getItem(languageKey)==='en')language='en'}catch(e){}
+
+function translate(text){
+ if(language!=='en'||!/[\u3400-\u9fff]/.test(text))return text;
+ if(text===' 轮')return '';
+ return text.replace(/\S(?:[\s\S]*\S)?/,source=>{
+  if(Object.hasOwn(englishCopy,source))return englishCopy[source];
+  let translated=source;
+  for(const [pattern,replacement] of englishPatterns)translated=translated.replace(pattern,replacement);
+  return translated.replace(englishFragments,key=>englishCopy[key])
+   .replaceAll('：',': ').replaceAll('；','; ').replaceAll('。','.').replaceAll('、',', ')
+   .replaceAll('，',', ').replaceAll('　',' ').replace(/ {2,}/g,' ');
+ });
+}
+
+// Translate text nodes and accessibility labels in place. Keeping the actual
+// controls and board nodes preserves focus, port selection, and voice sessions.
+const sourceText=new WeakMap();
+const translatableAttributes=['aria-label','title'];
+function localizedValue(node,key,current){
+ let values=sourceText.get(node);
+ if(!values){values=new Map();sourceText.set(node,values)}
+ const previous=values.get(key);
+ const original=previous&&current===previous.rendered?previous.original:current;
+ const rendered=translate(original);
+ values.set(key,{original,rendered});
+ return rendered;
+}
+function localizeNode(node){
+ if(node.nodeType===Node.TEXT_NODE){
+  const localized=localizedValue(node,'text',node.data);
+  if(node.data!==localized)node.data=localized;
+  return;
+ }
+ if(node.nodeType!==Node.ELEMENT_NODE)return;
+ for(const attr of translatableAttributes){
+  const current=node.getAttribute(attr);
+  if(current===null)continue;
+  const localized=localizedValue(node,attr,current);
+  if(current!==localized)node.setAttribute(attr,localized);
+ }
+}
+function localizeTree(root){
+ localizeNode(root);
+ const walker=document.createTreeWalker(root,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT);
+ while(walker.nextNode())localizeNode(walker.currentNode);
+}
+const shell=$('.shell');
+const pageTitle=$('title');
+const languageToggle=$('#languageToggle');
+function applyLanguage(){
+ document.documentElement.lang=language;
+ languageToggle.textContent=language==='en'?'中文':'English';
+ languageToggle.lang=language==='en'?'zh-CN':'en';
+ languageToggle.setAttribute('aria-label',language==='en'?'Switch to Chinese':'切换到英文');
+ localizeTree(pageTitle);
+ localizeTree(shell);
+}
+languageToggle.onclick=()=>{
+ language=language==='en'?'zh-CN':'en';
+ try{localStorage.setItem(languageKey,language)}catch(e){}
+ applyLanguage();
+ drawStitchLines();
+};
+const localizedChanges=new MutationObserver(changes=>{
+ if(language!=='en')return;
+ for(const change of changes){
+  if(change.type==='childList'){
+   for(const node of change.addedNodes)if(node.isConnected)localizeTree(node);
+  }else if(change.target.isConnected)localizeNode(change.target);
+ }
+});
+localizedChanges.observe(shell,{
+ subtree:true,childList:true,characterData:true,attributes:true,
+ attributeFilter:translatableAttributes
+});
+applyLanguage();
+
 load();render();
 })();
 </script>

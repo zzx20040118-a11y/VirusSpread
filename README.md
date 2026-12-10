@@ -1,4 +1,8 @@
-# Spread / Resistance prototype
+# STRAIN
+
+**Every Spread Meets Resistance.**
+
+A browser-based playtest simulator for an asymmetric tabletop strategy game for four players: one Spread and three Resistance players.
 
 Open `index.html` in a browser to play on one device. Resistance only sees the active player's map; Spread sees the stitched map. At setup, click two port cells on different maps to make a link; repeat with two unused ports to connect all three maps.
 
